@@ -75,8 +75,7 @@
                 }
               ],
               "entity": {
-                "completed": false,
-                "createdAt": "@now"
+                "completed": false
               },
               "itemActions": [
                 {
@@ -124,7 +123,8 @@
               "event": "INIT"
             }
           ],
-          "residence": "server"
+          "residence": "server",
+          "framesProtocol": 2
         }
       }
     ],
@@ -143,8 +143,7 @@
         "from": "listing"
       }
     ],
-    "statefulLeg": null,
-    "foldSeeded": []
+    "statefulLeg": null
   },
   "listing",
   {
@@ -184,8 +183,7 @@
             "main",
             {
               "entity": {
-                "completed": false,
-                "createdAt": "@now"
+                "completed": false
               },
               "fields": [
                 {
@@ -232,7 +230,8 @@
         },
         "targetTrait": "TaskCRUD",
         "clientId": "golden-client",
-        "sourceTrait": "TaskCRUD"
+        "sourceTrait": "TaskCRUD",
+        "framesProtocol": 2
       },
       "awaiting": [
         {
@@ -241,8 +240,7 @@
           "from": "listing"
         }
       ]
-    },
-    "foldSeeded": []
+    }
   },
   "creating",
   {
@@ -303,8 +301,7 @@
                 }
               ],
               "entity": {
-                "completed": false,
-                "createdAt": "@now"
+                "completed": false
               },
               "itemActions": [
                 {
@@ -355,7 +352,8 @@
               "event": "SAVE"
             }
           ],
-          "residence": "server"
+          "residence": "server",
+          "framesProtocol": 2
         }
       }
     ],
@@ -374,8 +372,7 @@
         "from": "creating"
       }
     ],
-    "statefulLeg": null,
-    "foldSeeded": []
+    "statefulLeg": null
   },
   {
     "orbital": "Task Management",
@@ -430,7 +427,6 @@
             {
               "entity": {
                 "completed": false,
-                "createdAt": "@now",
                 "id": "t1",
                 "title": "first"
               },
@@ -491,7 +487,8 @@
               "event": "EDIT"
             }
           ],
-          "residence": "server"
+          "residence": "server",
+          "framesProtocol": 2
         }
       }
     ],
@@ -510,8 +507,7 @@
         "from": "listing"
       }
     ],
-    "statefulLeg": null,
-    "foldSeeded": []
+    "statefulLeg": null
   },
   {
     "orbital": "Task Management",
@@ -552,8 +548,7 @@
                 }
               ],
               "entity": {
-                "completed": false,
-                "createdAt": "@now"
+                "completed": false
               },
               "itemActions": [
                 {
@@ -586,11 +581,11 @@
         },
         "targetTrait": "TaskCRUD",
         "clientId": "golden-client",
-        "sourceTrait": "TaskCRUD"
+        "sourceTrait": "TaskCRUD",
+        "framesProtocol": 2
       },
       "awaiting": []
-    },
-    "foldSeeded": []
+    }
   },
   {
     "applied": [],
@@ -637,11 +632,11 @@
         },
         "targetTrait": "TaskCRUD",
         "clientId": "golden-client",
-        "sourceTrait": "TaskCRUD"
+        "sourceTrait": "TaskCRUD",
+        "framesProtocol": 2
       },
       "awaiting": []
-    },
-    "foldSeeded": []
+    }
   },
   {
     "states": {
@@ -678,6 +673,7 @@
           "primary": "#18181b",
           "primary-foreground": "#fafafa",
           "primary-hover": "#27272a",
+          "primary-text": "#18181b",
           "ring": "#18181b",
           "scrim": "rgba(0, 0, 0, 0.6)",
           "secondary": "#fafafa",
@@ -1182,6 +1178,7 @@
           "primary": "#fafafa",
           "primary-foreground": "#18181b",
           "primary-hover": "#e4e4e7",
+          "primary-text": "#fafafa",
           "ring": "#fafafa",
           "scrim": "rgba(0, 0, 0, 0.7)",
           "secondary": "#27272a",
@@ -1662,32 +1659,124 @@
     },
     "response": {
       "success": true,
-      "transitioned": false,
+      "transitioned": true,
       "states": {
-        "TaskCRUD": "browsing"
+        "TaskCRUD": "listing"
       },
       "emittedEvents": [],
-      "guardFailed": "TaskCRUD.INIT"
+      "clientEffectsByTrait": [
+        {
+          "traitName": "TaskCRUD",
+          "effect": [
+            "render-ui",
+            "main",
+            {
+              "actions": [
+                {
+                  "event": "CREATE",
+                  "label": "New Task"
+                }
+              ],
+              "title": "Tasks",
+              "type": "page-header"
+            }
+          ],
+          "event": "INIT",
+          "fromState": "listing"
+        },
+        {
+          "traitName": "TaskCRUD",
+          "effect": [
+            "render-ui",
+            "main",
+            {
+              "columns": [
+                {
+                  "key": "title",
+                  "label": "Title",
+                  "type": "string"
+                },
+                {
+                  "key": "completed",
+                  "label": "Completed",
+                  "type": "boolean"
+                },
+                {
+                  "key": "createdAt",
+                  "label": "Created",
+                  "type": "timestamp"
+                }
+              ],
+              "entity": {
+                "completed": false
+              },
+              "itemActions": [
+                {
+                  "event": "EDIT",
+                  "label": "Edit"
+                },
+                {
+                  "event": "DELETE",
+                  "label": "Delete"
+                }
+              ],
+              "type": "table-view"
+            }
+          ],
+          "event": "INIT",
+          "fromState": "listing"
+        }
+      ],
+      "transitions": [
+        {
+          "trait": "TaskCRUD",
+          "from": "listing",
+          "to": "listing",
+          "event": "INIT",
+          "firedArm": 0,
+          "effects": []
+        }
+      ]
     },
-    "serverLegs": [],
+    "serverLegs": [
+      {
+        "orbital": "Task Management",
+        "leg": {
+          "event": "INIT",
+          "payload": {
+            "_awaitingInit": []
+          },
+          "targetTrait": "TaskCRUD",
+          "clientId": "golden-client",
+          "sourceTrait": "TaskCRUD",
+          "traits": [
+            {
+              "trait": "TaskCRUD",
+              "from": "listing",
+              "event": "INIT"
+            }
+          ],
+          "residence": "server",
+          "framesProtocol": 2
+        }
+      }
+    ],
     "mode": "persistedAwaited",
     "snapshot": null,
-    "alreadyDelivered": [],
-    "awaiting": [],
-    "statefulLeg": {
-      "orbital": "Task Management",
-      "leg": {
+    "alreadyDelivered": [
+      [
+        "TaskCRUD",
+        "INIT"
+      ]
+    ],
+    "awaiting": [
+      {
+        "trait": "TaskCRUD",
         "event": "INIT",
-        "payload": {
-          "_awaitingInit": []
-        },
-        "targetTrait": "TaskCRUD",
-        "clientId": "golden-client",
-        "sourceTrait": "TaskCRUD"
-      },
-      "awaiting": []
-    },
-    "foldSeeded": []
+        "from": "listing"
+      }
+    ],
+    "statefulLeg": null
   },
   ""
 ]
