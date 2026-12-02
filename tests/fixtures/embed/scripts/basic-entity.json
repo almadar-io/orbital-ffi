@@ -3,7 +3,7 @@
   "clientId": "golden-client",
   "steps": [
     { "op": "tickCount" },
-    { "op": "seed", "entityType": "Task", "rows": [{ "id": "t1", "title": "first" }, { "id": "t2", "title": "second" }] },
+    { "op": "seed", "entityType": "Task", "rows": [{ "id": "t1", "title": "first", "createdAt": "2026-01-01T00:00:00.000Z" }, { "id": "t2", "title": "second", "createdAt": "2026-01-01T00:00:01.000Z" }] },
     { "op": "remount", "traits": ["TaskCRUD"] },
     { "op": "dispatch", "trait": "TaskCRUD", "event": "INIT" },
     { "op": "getState", "trait": "TaskCRUD" },

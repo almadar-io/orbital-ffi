@@ -598,7 +598,7 @@
     ]
   },
   {
-    "error": "Internal error: tick 'noSuchTick' not found on 'Ticker'"
+    "error": "tick 'noSuchTick' not found on 'Ticker'"
   },
   "idle",
   {

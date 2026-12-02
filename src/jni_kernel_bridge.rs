@@ -26,7 +26,7 @@ use crate::kernel_c_api::{
     orbital_kernel_set_theme_mode, orbital_kernel_set_trait_on_screen, orbital_kernel_snapshot,
     orbital_kernel_tick, orbital_kernel_tick_count, orbital_language_install, orbital_refusal_of_answer, OrbitalKernelHandle,
 };
-use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
+use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jint, jlong, jstring};
 use jni::{JNIEnv, JavaVM};
 use std::ffi::{c_char, c_void, CStr};
@@ -245,11 +245,11 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeDe
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     handle: jlong,
-    registerAnswerJson: JString<'local>,
+    register_answer_json: JString<'local>,
 ) -> jstring {
     let outcome = catch_panic(|| {
-        let registerAnswerJson = required_cstring(&mut env, &registerAnswerJson)?;
-        let raw = unsafe { orbital_kernel_declare_topology(handle_of(handle), registerAnswerJson.as_ptr()) };
+        let register_answer_json = required_cstring(&mut env, &register_answer_json)?;
+        let raw = unsafe { orbital_kernel_declare_topology(handle_of(handle), register_answer_json.as_ptr()) };
         Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
     });
     outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
@@ -261,11 +261,11 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativePl
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     handle: jlong,
-    dispatchWireJson: JString<'local>,
+    dispatch_wire_json: JString<'local>,
 ) -> jstring {
     let outcome = catch_panic(|| {
-        let dispatchWireJson = required_cstring(&mut env, &dispatchWireJson)?;
-        let raw = unsafe { orbital_kernel_plan_dispatch(handle_of(handle), dispatchWireJson.as_ptr()) };
+        let dispatch_wire_json = required_cstring(&mut env, &dispatch_wire_json)?;
+        let raw = unsafe { orbital_kernel_plan_dispatch(handle_of(handle), dispatch_wire_json.as_ptr()) };
         Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
     });
     outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
@@ -277,13 +277,13 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeMo
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     handle: jlong,
-    legsJson: JString<'local>,
-    statefulLegsJson: JString<'local>,
+    legs_json: JString<'local>,
+    stateful_legs_json: JString<'local>,
 ) -> jstring {
     let outcome = catch_panic(|| {
-        let legsJson = required_cstring(&mut env, &legsJson)?;
-        let statefulLegsJson = required_cstring(&mut env, &statefulLegsJson)?;
-        let raw = unsafe { orbital_kernel_mount_legs(handle_of(handle), legsJson.as_ptr(), statefulLegsJson.as_ptr()) };
+        let legs_json = required_cstring(&mut env, &legs_json)?;
+        let stateful_legs_json = required_cstring(&mut env, &stateful_legs_json)?;
+        let raw = unsafe { orbital_kernel_mount_legs(handle_of(handle), legs_json.as_ptr(), stateful_legs_json.as_ptr()) };
         Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
     });
     outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
@@ -295,11 +295,11 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativePl
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     handle: jlong,
-    sessionHeldJson: JString<'local>,
+    session_held_json: JString<'local>,
 ) -> jstring {
     let outcome = catch_panic(|| {
-        let sessionHeldJson = required_cstring(&mut env, &sessionHeldJson)?;
-        let raw = unsafe { orbital_kernel_plan_reseed(handle_of(handle), sessionHeldJson.as_ptr()) };
+        let session_held_json = required_cstring(&mut env, &session_held_json)?;
+        let raw = unsafe { orbital_kernel_plan_reseed(handle_of(handle), session_held_json.as_ptr()) };
         Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
     });
     outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
@@ -327,11 +327,11 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeSt
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     handle: jlong,
-    legJson: JString<'local>,
+    leg_json: JString<'local>,
 ) -> jstring {
     let outcome = catch_panic(|| {
-        let legJson = required_cstring(&mut env, &legJson)?;
-        let raw = unsafe { orbital_kernel_stateful_leg(handle_of(handle), legJson.as_ptr()) };
+        let leg_json = required_cstring(&mut env, &leg_json)?;
+        let raw = unsafe { orbital_kernel_stateful_leg(handle_of(handle), leg_json.as_ptr()) };
         Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
     });
     outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
