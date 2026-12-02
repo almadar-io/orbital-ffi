@@ -72,8 +72,7 @@
                 }
               ],
               "entity": {
-                "completed": false,
-                "createdAt": "@now"
+                "completed": false
               },
               "itemActions": [
                 {
@@ -121,7 +120,8 @@
               "event": "INIT"
             }
           ],
-          "residence": "server"
+          "residence": "server",
+          "framesProtocol": 2
         }
       }
     ],
@@ -140,8 +140,7 @@
         "from": "listing"
       }
     ],
-    "statefulLeg": null,
-    "foldSeeded": []
+    "statefulLeg": null
   },
   {
     "orbital": "Task Management",
@@ -213,8 +212,7 @@
                 }
               ],
               "entity": {
-                "completed": false,
-                "createdAt": "@now"
+                "completed": false
               },
               "itemActions": [
                 {
@@ -262,7 +260,8 @@
               "event": "INIT"
             }
           ],
-          "residence": "server"
+          "residence": "server",
+          "framesProtocol": 2
         }
       }
     ],
@@ -281,8 +280,7 @@
         "from": "listing"
       }
     ],
-    "statefulLeg": null,
-    "foldSeeded": []
+    "statefulLeg": null
   },
   {
     "states": {
@@ -320,6 +318,7 @@
           "primary": "#18181b",
           "primary-foreground": "#fafafa",
           "primary-hover": "#27272a",
+          "primary-text": "#18181b",
           "ring": "#18181b",
           "scrim": "rgba(0, 0, 0, 0.6)",
           "secondary": "#fafafa",

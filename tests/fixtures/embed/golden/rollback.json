@@ -58,10 +58,7 @@
     "snapshot": null,
     "alreadyDelivered": [],
     "awaiting": [],
-    "statefulLeg": null,
-    "foldSeeded": [
-      "Driver"
-    ]
+    "statefulLeg": null
   },
   {
     "orbital": "Main",
@@ -107,10 +104,7 @@
     "snapshot": null,
     "alreadyDelivered": [],
     "awaiting": [],
-    "statefulLeg": null,
-    "foldSeeded": [
-      "Hud"
-    ]
+    "statefulLeg": null
   },
   {
     "orbital": "Main",
@@ -176,10 +170,7 @@
     "snapshot": null,
     "alreadyDelivered": [],
     "awaiting": [],
-    "statefulLeg": null,
-    "foldSeeded": [
-      "Driver"
-    ]
+    "statefulLeg": null
   },
   {
     "success": true,
@@ -289,10 +280,7 @@
     "snapshot": null,
     "alreadyDelivered": [],
     "awaiting": [],
-    "statefulLeg": null,
-    "foldSeeded": [
-      "Driver"
-    ]
+    "statefulLeg": null
   },
   {
     "states": {
@@ -330,6 +318,7 @@
           "primary": "#18181b",
           "primary-foreground": "#fafafa",
           "primary-hover": "#27272a",
+          "primary-text": "#18181b",
           "ring": "#18181b",
           "scrim": "rgba(0, 0, 0, 0.6)",
           "secondary": "#fafafa",

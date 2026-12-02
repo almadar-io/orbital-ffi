@@ -60,10 +60,7 @@
     "snapshot": null,
     "alreadyDelivered": [],
     "awaiting": [],
-    "statefulLeg": null,
-    "foldSeeded": [
-      "Ticker"
-    ]
+    "statefulLeg": null
   },
   {
     "orbital": "TickCounterOrbital",
@@ -106,10 +103,7 @@
     "snapshot": null,
     "alreadyDelivered": [],
     "awaiting": [],
-    "statefulLeg": null,
-    "foldSeeded": [
-      "Listener"
-    ]
+    "statefulLeg": null
   },
   {
     "fired": {
@@ -317,10 +311,7 @@
         "snapshot": null,
         "alreadyDelivered": [],
         "awaiting": [],
-        "statefulLeg": null,
-        "foldSeeded": [
-          "Ticker"
-        ]
+        "statefulLeg": null
       }
     ],
     "browserLegs": [],
@@ -536,10 +527,7 @@
         "snapshot": null,
         "alreadyDelivered": [],
         "awaiting": [],
-        "statefulLeg": null,
-        "foldSeeded": [
-          "Ticker"
-        ]
+        "statefulLeg": null
       }
     ],
     "browserLegs": [],
@@ -610,7 +598,7 @@
     ]
   },
   {
-    "error": "Internal error: tick 'noSuchTick' not found on 'Ticker'"
+    "error": "tick 'noSuchTick' not found on 'Ticker'"
   },
   "idle",
   {
@@ -657,10 +645,7 @@
     "snapshot": null,
     "alreadyDelivered": [],
     "awaiting": [],
-    "statefulLeg": null,
-    "foldSeeded": [
-      "Ticker"
-    ]
+    "statefulLeg": null
   },
   {
     "fired": {
@@ -793,10 +778,7 @@
         "snapshot": null,
         "alreadyDelivered": [],
         "awaiting": [],
-        "statefulLeg": null,
-        "foldSeeded": [
-          "Ticker"
-        ]
+        "statefulLeg": null
       }
     ],
     "browserLegs": [],
@@ -848,10 +830,7 @@
     "snapshot": null,
     "alreadyDelivered": [],
     "awaiting": [],
-    "statefulLeg": null,
-    "foldSeeded": [
-      "Ticker"
-    ]
+    "statefulLeg": null
   },
   {
     "fired": {
@@ -989,10 +968,7 @@
         "snapshot": null,
         "alreadyDelivered": [],
         "awaiting": [],
-        "statefulLeg": null,
-        "foldSeeded": [
-          "Ticker"
-        ]
+        "statefulLeg": null
       }
     ],
     "browserLegs": [],
@@ -1035,6 +1011,7 @@
           "primary": "#18181b",
           "primary-foreground": "#fafafa",
           "primary-hover": "#27272a",
+          "primary-text": "#18181b",
           "ring": "#18181b",
           "scrim": "rgba(0, 0, 0, 0.6)",
           "secondary": "#fafafa",
