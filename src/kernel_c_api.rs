@@ -37,6 +37,8 @@ pub struct OrbitalKernelHandle {
     /// so overlapping calls would steal each other's delegated effects.
     /// Writers (dispatch and every mutator) are exclusive; reads share.
     pub(crate) call_lock: Arc<RwLock<()>>,
+    /// What the host declared in its `/register` answer; stateless until it has.
+    topology: Mutex<orbital_core::client::bridge::HostTopology>,
 }
 
 fn set_error(handle: &OrbitalKernelHandle, msg: impl Into<String>) {
@@ -75,6 +77,20 @@ fn to_json<T: Serialize>(handle: &OrbitalKernelHandle, value: &T) -> *mut c_char
     match serde_json::to_string(value) {
         Ok(s) => to_c_string(s),
         Err(e) => json_error(handle, format!("serialize: {e}")),
+    }
+}
+
+fn json_text(handle: &OrbitalKernelHandle, result: Result<String, String>) -> *mut c_char {
+    match result {
+        Ok(text) => to_c_string(text),
+        Err(e) => json_error(handle, e),
+    }
+}
+
+fn json_value<T: Serialize>(handle: &OrbitalKernelHandle, result: Result<T, String>) -> *mut c_char {
+    match result {
+        Ok(value) => to_json(handle, &value),
+        Err(e) => json_error(handle, e),
     }
 }
 
@@ -131,6 +147,7 @@ pub unsafe extern "C" fn orbital_kernel_init(
                 embedded,
                 last_error: Mutex::new(String::new()),
                 call_lock: Arc::new(RwLock::new(())),
+                topology: Mutex::new(Default::default()),
             })
         },
     ));
@@ -382,6 +399,178 @@ pub unsafe extern "C" fn orbital_kernel_frames_since(
         Ok(Ok(delta)) => to_json(handle_ref, &delta),
         Ok(Err(e)) => json_error(handle_ref, e),
         Err(_) => json_error(handle_ref, "panic during frames_since"),
+    }
+}
+
+/// Hold the topology the host's `/register` answer (JSON) declares: the one `orbital_kernel_plan_dispatch` and
+/// `orbital_kernel_mount_legs` plan for. `{"ok":true}` on success, `{"error": ...}` otherwise. Free it with
+/// `orbital_kernel_free_string`.
+///
+/// # Safety
+/// `handle` must be valid; `register_answer_json` a valid C string.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_declare_topology(
+    handle: *mut OrbitalKernelHandle,
+    register_answer_json: *const c_char,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    let handle_ref = &*handle;
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let answer = read_str(register_answer_json).ok_or("register_answer_json is null/invalid utf-8")?;
+        let declared = orbital_core::client::bridge::plans::declare_topology(answer)?;
+        *handle_ref.topology.lock() = declared;
+        Ok::<String, String>(r#"{"ok":true}"#.to_string())
+    }));
+    match result {
+        Ok(text) => json_text(handle_ref, text),
+        Err(_) => json_error(handle_ref, "panic during declare_topology"),
+    }
+}
+
+/// What a dispatch posts to the declared host: a `PlannedDispatch` (JSON) from a dispatch envelope (the JSON
+/// `orbital_kernel_dispatch` answered). Free it with `orbital_kernel_free_string`.
+///
+/// # Safety
+/// `handle` must be valid; `dispatch_wire_json` a valid C string.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_plan_dispatch(
+    handle: *mut OrbitalKernelHandle,
+    dispatch_wire_json: *const c_char,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    let handle_ref = &*handle;
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let wire = read_str(dispatch_wire_json).ok_or("dispatch_wire_json is null/invalid utf-8")?;
+        let topology = *handle_ref.topology.lock();
+        orbital_core::client::bridge::plans::plan_dispatch(topology, wire)
+    }));
+    match result {
+        Ok(plan) => json_value(handle_ref, plan),
+        Err(_) => json_error(handle_ref, "panic during plan_dispatch"),
+    }
+}
+
+/// The mount legs the declared host is posted: a `MountWire`'s `legs` or `statefulLegs` (each a JSON array).
+///
+/// # Safety
+/// `handle` must be valid; both arguments valid C strings.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_mount_legs(
+    handle: *mut OrbitalKernelHandle,
+    legs_json: *const c_char,
+    stateful_legs_json: *const c_char,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    let handle_ref = &*handle;
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let legs = read_str(legs_json).ok_or("legs_json is null/invalid utf-8")?;
+        let stateful = read_str(stateful_legs_json).ok_or("stateful_legs_json is null/invalid utf-8")?;
+        let topology = *handle_ref.topology.lock();
+        orbital_core::client::bridge::plans::mount_legs(topology, legs, stateful)
+    }));
+    match result {
+        Ok(legs) => json_value(handle_ref, legs),
+        Err(_) => json_error(handle_ref, "panic during mount_legs"),
+    }
+}
+
+/// What to post when the host refuses a leg with `SESSION_ENDED`: a `ReseedPlan` (JSON) from a `SessionHeld`.
+///
+/// # Safety
+/// `handle` must be valid; `session_held_json` a valid C string.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_plan_reseed(
+    handle: *mut OrbitalKernelHandle,
+    session_held_json: *const c_char,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    let handle_ref = &*handle;
+    let _call = handle_ref.call_lock.read();
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let held = read_str(session_held_json).ok_or("session_held_json is null/invalid utf-8")?;
+        orbital_core::client::bridge::plans::reseed(&handle_ref.embedded, held)
+    }));
+    match result {
+        Ok(plan) => json_value(handle_ref, plan),
+        Err(_) => json_error(handle_ref, "panic during plan_reseed"),
+    }
+}
+
+/// What a host's refused answer means to a client: a `RefusalWire` (JSON) from the answer's HTTP `status` and `body`.
+/// Stateless: a client with no kernel handle (the API client) asks it too. The kernel reads every answer; no client does.
+///
+/// # Safety
+/// `body` must be a valid NUL-terminated UTF-8 C string.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_refusal_of_answer(status: u32, body: *const c_char) -> *mut c_char {
+    let result = catch_unwind(|| {
+        let body = read_str(body).ok_or("body is null/invalid utf-8")?;
+        let status = u16::try_from(status).map_err(|_| format!("status {status} is no HTTP status"))?;
+        orbital_core::client::refusal::refusal_of_answer_json(status, body)
+    });
+    match result {
+        Ok(Ok(json)) => to_c_string(json),
+        Ok(Err(message)) => to_c_string(serde_json::json!({ "error": message }).to_string()),
+        Err(_) => to_c_string(serde_json::json!({ "error": "panic during refusal_of_answer" }).to_string()),
+    }
+}
+
+/// The `$FRAMES` request (`EventRequest` JSON, in the frame protocol this kernel folds) for a host that numbered
+/// `session`'s frames past version `since` (a `FramesResync` an apply answered).
+///
+/// # Safety
+/// `handle` must be valid; `session` a valid C string.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_resync_leg(
+    handle: *mut OrbitalKernelHandle,
+    session: *const c_char,
+    since: u64,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    let handle_ref = &*handle;
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let session = read_str(session).ok_or("session is null/invalid utf-8")?;
+        Ok::<_, String>(orbital_core::client::bridge::plans::resync(&handle_ref.embedded, session, since))
+    }));
+    match result {
+        Ok(leg) => json_value(handle_ref, leg),
+        Err(_) => json_error(handle_ref, "panic during resync_leg"),
+    }
+}
+
+/// The leg (`EventRequest` JSON) as a host that holds the circuit state takes it: no carried states, and only the rows
+/// of the `[shared]` frames its traits read.
+///
+/// # Safety
+/// `handle` must be valid; `leg_json` a valid C string.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_stateful_leg(
+    handle: *mut OrbitalKernelHandle,
+    leg_json: *const c_char,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    let handle_ref = &*handle;
+    let _call = handle_ref.call_lock.read();
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let leg_json = read_str(leg_json).ok_or("leg_json is null/invalid utf-8")?;
+        let leg: orbital_core::EventRequest = serde_json::from_str(leg_json).map_err(|e| format!("parse leg_json: {e}"))?;
+        Ok::<_, String>(handle_ref.embedded.stateful_leg(leg))
+    }));
+    match result {
+        Ok(leg) => json_value(handle_ref, leg),
+        Err(_) => json_error(handle_ref, "panic during stateful_leg"),
     }
 }
 
