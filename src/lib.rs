@@ -9,9 +9,9 @@ pub mod kernel_c_api;
 pub mod platform_log;
 
 #[cfg(test)]
-mod embed_golden_tests;
-#[cfg(test)]
 mod frame_tests;
+#[cfg(test)]
+mod resolve_rows_tests;
 
 /// Resolved schemas the kernel tests boot from; `orbital-rust`'s
 /// `ffi_resolved_fixtures` test regenerates and checks them.

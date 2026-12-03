@@ -9,7 +9,6 @@ use crate::scenario_bench::{Driver, Fixture, Scenario, Session, Step};
 use orbital_ffi::kernel_c_api::*;
 use serde_json::{json, Map, Value as Json};
 use std::ffi::{c_char, CStr, CString};
-use std::ptr;
 
 pub struct CAbiDriver;
 
@@ -74,6 +73,10 @@ impl Driver for CAbiDriver {
                     fixture.name
                 ));
             }
+            let registered = cstr(r#"{"kind":"registered","answer":{"kind":"answered","status":404,"body":""}}"#)?;
+            orbital_kernel_post(handle, registered.as_ptr());
+            orbital_kernel_run(handle, 0);
+            take_json(orbital_kernel_take(handle), "register")?;
             Ok(HandleSession {
                 handle,
                 orbital_traits,
@@ -84,27 +87,31 @@ impl Driver for CAbiDriver {
 
 impl Session for HandleSession {
     fn dispatch(&self, step: &Step) -> Result<Json, String> {
-        let trait_name = cstr(&step.trait_name)?;
-        let event = cstr(&step.event)?;
-        let payload = cstr(
-            &step
-                .payload
-                .clone()
-                .unwrap_or_else(|| json!({}))
-                .to_string(),
+        let what = format!("{}.{}", step.trait_name, step.event);
+        let message = cstr(
+            &json!({
+                "kind": "dispatch", "trait": step.trait_name, "event": step.event,
+                "payload": step.payload.clone().unwrap_or_else(|| json!({})),
+            })
+            .to_string(),
         )?;
-        let wire = unsafe {
-            take_json(
-                orbital_kernel_dispatch(
-                    self.handle,
-                    trait_name.as_ptr(),
-                    ptr::null(),
-                    event.as_ptr(),
-                    payload.as_ptr(),
-                ),
-                &format!("{}.{}", step.trait_name, step.event),
-            )?
+        let outs = unsafe {
+            let input = orbital_kernel_post(self.handle, message.as_ptr());
+            if input < 0 {
+                return Err(format!("{what}: post refused"));
+            }
+            orbital_kernel_run(self.handle, 0);
+            take_json(orbital_kernel_take(self.handle), &what)?
         };
+        let answers = |o: &&Json| o["kind"] == "failed" || o["kind"] == "local";
+        let out = outs
+            .as_array()
+            .and_then(|outs| outs.iter().find(answers))
+            .ok_or_else(|| format!("{what}: the port answered neither local nor failed"))?;
+        if out["kind"] == "failed" {
+            return Err(format!("{what}: {}", out["message"]));
+        }
+        let wire = json!({ "response": out["responses"][0] });
         let mut states = Map::new();
         let singleton = cstr("singleton")?;
         for name in &self.orbital_traits {

@@ -16,21 +16,15 @@ use crate::jni_util::{
     catch_panic, optional_cstring, required_cstring, string_to_jstring, take_c_string_as_jstring,
 };
 use crate::kernel_c_api::{
-    orbital_kernel_apply_server_response, orbital_kernel_destroy, orbital_kernel_dispatch,
-    orbital_kernel_frame, orbital_kernel_frame_pause, orbital_kernel_frame_resume,
-    orbital_kernel_declare_topology, orbital_kernel_frames_since, orbital_kernel_free_string,
-    orbital_kernel_mount_legs, orbital_kernel_plan_dispatch, orbital_kernel_plan_reseed, orbital_kernel_resync_leg, orbital_kernel_stateful_leg, orbital_kernel_get_state,
-    orbital_kernel_init, orbital_kernel_init_error, orbital_kernel_last_error,
-    orbital_kernel_post, orbital_kernel_run, orbital_kernel_take,
-    orbital_kernel_mount, orbital_kernel_outstanding_strings, orbital_kernel_remount,
-    orbital_kernel_resolve_rows, orbital_kernel_restore, orbital_kernel_seed,
-    orbital_kernel_set_theme_mode, orbital_kernel_set_trait_on_screen, orbital_kernel_snapshot,
-    orbital_kernel_tick, orbital_kernel_tick_count, orbital_language_install, orbital_refusal_of_answer, OrbitalKernelHandle,
+    orbital_kernel_destroy, orbital_kernel_frames_since, orbital_kernel_free_string,
+    orbital_kernel_get_state, orbital_kernel_init, orbital_kernel_init_error,
+    orbital_kernel_last_error, orbital_kernel_outstanding_strings, orbital_kernel_post,
+    orbital_kernel_resolve_rows, orbital_kernel_run, orbital_kernel_set_theme_mode,
+    orbital_kernel_snapshot, orbital_kernel_take, orbital_language_install, OrbitalKernelHandle,
 };
 use jni::objects::{JClass, JString};
-use jni::sys::{jboolean, jint, jlong, jstring};
-use jni::{JNIEnv, JavaVM};
-use std::ffi::{c_char, c_void, CStr};
+use jni::sys::{jlong, jstring};
+use jni::JNIEnv;
 
 /// The exported `Java_generated_patterns_core_OrbitalKernelBridge_*` symbols this module
 /// defines, kept next to the definitions so the list cannot drift out of
@@ -51,30 +45,11 @@ pub const KERNEL_JNI_SYMBOLS: &[&str] = &[
     "Java_generated_patterns_core_OrbitalKernelBridge_nativePost",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeRun",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeTake",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeDispatch",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeApplyServerResponse",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeRestore",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeFramesSince",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeDeclareTopology",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativePlanDispatch",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeMountLegs",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativePlanReseed",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeRefusalOfAnswer",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeResyncLeg",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeStatefulLeg",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeTick",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeFrame",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeFramePause",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeFrameResume",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeTickCount",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeGetState",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeSnapshot",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeResolveRows",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeSetThemeMode",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeSetTraitOnScreen",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeSeed",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeRemount",
-    "Java_generated_patterns_core_OrbitalKernelBridge_nativeMount",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeLastError",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeOutstandingStrings",
 ];
@@ -175,97 +150,6 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeTa
     outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
 }
 
-/// JNI entry: `OrbitalKernelBridge.nativeDispatch(handle, trait, entityId, event, payloadJson)`.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeDispatch<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    trait_name: JString<'local>,
-    entity_id: JString<'local>,
-    event: JString<'local>,
-    payload_json: JString<'local>,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let trait_name = required_cstring(&mut env, &trait_name)?;
-        let event = required_cstring(&mut env, &event)?;
-        let entity_id = optional_cstring(&mut env, &entity_id);
-        let payload_json = optional_cstring(&mut env, &payload_json);
-        let raw = unsafe {
-            orbital_kernel_dispatch(
-                handle_of(handle),
-                trait_name.as_ptr(),
-                entity_id
-                    .as_deref()
-                    .map_or(std::ptr::null(), |c| c.as_ptr()),
-                event.as_ptr(),
-                payload_json
-                    .as_deref()
-                    .map_or(std::ptr::null(), |c| c.as_ptr()),
-            )
-        };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeApplyServerResponse(handle, responseJson, alreadyDeliveredJson)`.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeApplyServerResponse<
-    'local,
->(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    response_json: JString<'local>,
-    already_delivered_json: JString<'local>,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let response_json = required_cstring(&mut env, &response_json)?;
-        let already_delivered_json = optional_cstring(&mut env, &already_delivered_json);
-        let raw = unsafe {
-            orbital_kernel_apply_server_response(
-                handle_of(handle),
-                response_json.as_ptr(),
-                already_delivered_json
-                    .as_deref()
-                    .map_or(std::ptr::null(), |c| c.as_ptr()),
-            )
-        };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeRestore(handle, trait, entityId, snapshotJson)`.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeRestore<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    trait_name: JString<'local>,
-    entity_id: JString<'local>,
-    snapshot_json: JString<'local>,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let trait_name = required_cstring(&mut env, &trait_name)?;
-        let entity_id = optional_cstring(&mut env, &entity_id);
-        let snapshot_json = required_cstring(&mut env, &snapshot_json)?;
-        let raw = unsafe {
-            orbital_kernel_restore(
-                handle_of(handle),
-                trait_name.as_ptr(),
-                entity_id
-                    .as_deref()
-                    .map_or(std::ptr::null(), |c| c.as_ptr()),
-                snapshot_json.as_ptr(),
-            )
-        };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
 /// JNI entry: `OrbitalKernelBridge.nativeFramesSince(handle, since)`: the `FrameDelta` JSON a painter at `since` needs.
 #[no_mangle]
 pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeFramesSince<
@@ -283,187 +167,6 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeFr
     outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
 }
 
-/// JNI entry: `OrbitalKernelBridge.nativeDeclareTopology`: hold the topology the host's register answer declares.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeDeclareTopology<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    register_answer_json: JString<'local>,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let register_answer_json = required_cstring(&mut env, &register_answer_json)?;
-        let raw = unsafe { orbital_kernel_declare_topology(handle_of(handle), register_answer_json.as_ptr()) };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativePlanDispatch`: the `PlannedDispatch` JSON of a dispatch envelope.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativePlanDispatch<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    dispatch_wire_json: JString<'local>,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let dispatch_wire_json = required_cstring(&mut env, &dispatch_wire_json)?;
-        let raw = unsafe { orbital_kernel_plan_dispatch(handle_of(handle), dispatch_wire_json.as_ptr()) };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeMountLegs`: the mount legs the declared host is posted.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeMountLegs<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    legs_json: JString<'local>,
-    stateful_legs_json: JString<'local>,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let legs_json = required_cstring(&mut env, &legs_json)?;
-        let stateful_legs_json = required_cstring(&mut env, &stateful_legs_json)?;
-        let raw = unsafe { orbital_kernel_mount_legs(handle_of(handle), legs_json.as_ptr(), stateful_legs_json.as_ptr()) };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativePlanReseed`: the `ReseedPlan` JSON a `SESSION_ENDED` refusal calls for.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativePlanReseed<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    session_held_json: JString<'local>,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let session_held_json = required_cstring(&mut env, &session_held_json)?;
-        let raw = unsafe { orbital_kernel_plan_reseed(handle_of(handle), session_held_json.as_ptr()) };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeRefusalOfAnswer(status, body)`: the `RefusalWire` JSON the kernel reads a host's answer as.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeRefusalOfAnswer<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    status: jint,
-    body: JString<'local>,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let body = required_cstring(&mut env, &body)?;
-        let raw = unsafe { orbital_refusal_of_answer(status as u32, body.as_ptr()) };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeStatefulLeg`: the leg as a host that holds the circuit state takes it.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeStatefulLeg<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    leg_json: JString<'local>,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let leg_json = required_cstring(&mut env, &leg_json)?;
-        let raw = unsafe { orbital_kernel_stateful_leg(handle_of(handle), leg_json.as_ptr()) };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeResyncLeg(handle, session, since)`: the `$FRAMES` request that answers a frame resync.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeResyncLeg<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    session: JString<'local>,
-    since: jlong,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let session = required_cstring(&mut env, &session)?;
-        let raw = unsafe { orbital_kernel_resync_leg(handle_of(handle), session.as_ptr(), since.max(0) as u64) };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeTick(handle, trait, tick, entityId)`.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeTick<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    trait_name: JString<'local>,
-    tick_name: JString<'local>,
-    entity_id: JString<'local>,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let trait_name = required_cstring(&mut env, &trait_name)?;
-        let tick_name = required_cstring(&mut env, &tick_name)?;
-        let entity_id = optional_cstring(&mut env, &entity_id);
-        let raw = unsafe {
-            orbital_kernel_tick(
-                handle_of(handle),
-                trait_name.as_ptr(),
-                tick_name.as_ptr(),
-                entity_id
-                    .as_deref()
-                    .map_or(std::ptr::null(), |c| c.as_ptr()),
-            )
-        };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeFrame(handle, nowMs)`. Null when no tick fired.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeFrame<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    now_ms: jlong,
-) -> jstring {
-    let outcome = catch_panic(|| {
-        let raw = unsafe { orbital_kernel_frame(handle_of(handle), now_ms.max(0) as u64) };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
-    });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeFramePause(handle)`.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeFramePause<'local>(
-    _env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-) {
-    let _ = catch_panic(|| unsafe { orbital_kernel_frame_pause(handle_of(handle)) });
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeFrameResume(handle)`.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeFrameResume<
-    'local,
->(
-    _env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-) {
-    let _ = catch_panic(|| unsafe { orbital_kernel_frame_resume(handle_of(handle)) });
-}
-
 /// JNI entry: `OrbitalKernelBridge.nativeOutstandingStrings()`.
 #[no_mangle]
 pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeOutstandingStrings<
@@ -473,16 +176,6 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeOu
     _class: JClass<'local>,
 ) -> jlong {
     orbital_kernel_outstanding_strings()
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeTickCount(handle)`.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeTickCount<'local>(
-    _env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-) -> jint {
-    catch_panic(|| unsafe { orbital_kernel_tick_count(handle_of(handle)) }).unwrap_or(0)
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeGetState(handle, trait, entityId)`.
@@ -556,76 +249,6 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeSe
     let _ = catch_panic(|| {
         let mode = required_cstring(&mut env, &mode)?;
         unsafe { orbital_kernel_set_theme_mode(handle_of(handle), mode.as_ptr()) };
-        Some(())
-    });
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeSetTraitOnScreen(handle, traitName, onScreen)`.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeSetTraitOnScreen<
-    'local,
->(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    trait_name: JString<'local>,
-    on_screen: jboolean,
-) {
-    let _ = catch_panic(|| {
-        let trait_name = required_cstring(&mut env, &trait_name)?;
-        unsafe {
-            orbital_kernel_set_trait_on_screen(
-                handle_of(handle),
-                trait_name.as_ptr(),
-                on_screen != 0,
-            )
-        };
-        Some(())
-    });
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeSeed(handle, entityType, rowsJson)`.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeSeed<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    entity_type: JString<'local>,
-    rows_json: JString<'local>,
-) {
-    let _ = catch_panic(|| {
-        let entity_type = required_cstring(&mut env, &entity_type)?;
-        let rows_json = required_cstring(&mut env, &rows_json)?;
-        unsafe { orbital_kernel_seed(handle_of(handle), entity_type.as_ptr(), rows_json.as_ptr()) };
-        Some(())
-    });
-}
-
-/// JNI entry: `OrbitalKernelBridge.nativeRemount(handle, traitsJson)`.
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeMount<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    traits_json: JString<'local>,
-) {
-    let _ = catch_panic(|| {
-        let traits_json = required_cstring(&mut env, &traits_json)?;
-        unsafe { orbital_kernel_mount(handle_of(handle), traits_json.as_ptr()) };
-        Some(())
-    });
-}
-
-#[no_mangle]
-pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeRemount<'local>(
-    mut env: JNIEnv<'local>,
-    _class: JClass<'local>,
-    handle: jlong,
-    traits_json: JString<'local>,
-) {
-    let _ = catch_panic(|| {
-        let traits_json = required_cstring(&mut env, &traits_json)?;
-        unsafe { orbital_kernel_remount(handle_of(handle), traits_json.as_ptr()) };
         Some(())
     });
 }

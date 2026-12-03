@@ -1,28 +1,25 @@
-//! `orbital_kernel_frame`: the native tick clock driving a real client kernel, against the
+//! The native tick clock driving a real client kernel through post, run and take, against the
 //! `tick-counter` conformance fixture (interval tick `beat` + emit, `frameTick`, state-guarded
 //! `guardedTick`, and a `Listener` that hears `Ticker.BEAT`).
 
 use crate::kernel_c_api::{
-    orbital_kernel_destroy, orbital_kernel_dispatch, orbital_kernel_frame,
-    orbital_kernel_frame_pause, orbital_kernel_frame_resume, orbital_kernel_free_string,
-    orbital_kernel_init, orbital_kernel_set_trait_on_screen, orbital_kernel_tick_count,
-    OrbitalKernelHandle,
+    orbital_kernel_destroy, orbital_kernel_free_string, orbital_kernel_init, orbital_kernel_post,
+    orbital_kernel_run, orbital_kernel_take, OrbitalKernelHandle,
 };
 use serde_json::Value;
+use std::cell::Cell;
 use std::ffi::{CStr, CString};
-use std::ptr;
 
 fn fixture(slug: &str) -> String {
     crate::resolved_fixture(slug)
 }
 
-fn basic_entity() -> String {
-    crate::resolved_fixture("basic-entity")
+struct Kernel {
+    handle: *mut OrbitalKernelHandle,
+    now_ms: Cell<u64>,
 }
 
-struct Kernel(*mut OrbitalKernelHandle);
-
-// SAFETY: the handle serializes every call behind its own `call_lock`.
+// SAFETY: the port serializes every call.
 unsafe impl Send for Kernel {}
 unsafe impl Sync for Kernel {}
 
@@ -32,48 +29,70 @@ impl Kernel {
         let client = CString::new("test-client").unwrap();
         let handle = unsafe { orbital_kernel_init(schema.as_ptr(), client.as_ptr()) };
         assert!(!handle.is_null(), "kernel init");
-        Self(handle)
+        let kernel = Self { handle, now_ms: Cell::new(0) };
+        kernel.send(serde_json::json!({ "kind": "registered", "answer": { "kind": "answered", "status": 404, "body": "" } }));
+        kernel
     }
 
+    /// Posts `message`, runs at the current instant and answers every out the port took, with the input's number.
+    fn send(&self, message: Value) -> (i64, Vec<Value>) {
+        let text = CString::new(message.to_string()).unwrap();
+        let input = unsafe { orbital_kernel_post(self.handle, text.as_ptr()) };
+        assert!(input >= 0, "post refused: {message}");
+        unsafe { orbital_kernel_run(self.handle, self.now_ms.get()) };
+        let raw = unsafe { orbital_kernel_take(self.handle) };
+        assert!(!raw.is_null(), "take");
+        let outs = serde_json::from_str(unsafe { CStr::from_ptr(raw) }.to_str().unwrap()).unwrap();
+        unsafe { orbital_kernel_free_string(raw) };
+        (input, outs)
+    }
+
+    /// The input's `local` responses, or its `failed` out alone; `None` when it painted nothing.
+    fn responses_of(input: i64, outs: &[Value]) -> Option<Vec<Value>> {
+        let of_input = |o: &&Value| o["input"].as_i64() == Some(input);
+        if let Some(failed) = outs.iter().filter(of_input).find(|o| o["kind"] == "failed") {
+            return Some(vec![failed.clone()]);
+        }
+        outs.iter()
+            .filter(of_input)
+            .find(|o| o["kind"] == "local")
+            .map(|local| local["responses"].as_array().unwrap().clone())
+    }
+
+    /// The frame's response as `response`, then one `{ "response" }` per tick dispatch as `dispatches`, and the legs
+    /// the port posted as `posts`; `Null` when nothing fired.
     fn frame(&self, now_ms: u64) -> Value {
-        take_json(unsafe { orbital_kernel_frame(self.0, now_ms) })
+        self.now_ms.set(now_ms);
+        let (input, outs) = self.send(serde_json::json!({ "kind": "wake" }));
+        match Self::responses_of(input, &outs) {
+            Some(responses) if !responses.is_empty() => serde_json::json!({
+                "response": responses[0],
+                "dispatches": responses[1..].iter().map(|r| serde_json::json!({ "response": r })).collect::<Vec<_>>(),
+                "posts": Self::posts(&outs),
+            }),
+            _ => Value::Null,
+        }
+    }
+
+    fn posts(outs: &[Value]) -> Vec<Value> {
+        outs.iter().filter(|o| o["kind"] == "post").cloned().collect()
     }
 
     fn dispatch(&self, trait_name: &str, event: &str) -> Value {
-        let t = CString::new(trait_name).unwrap();
-        let e = CString::new(event).unwrap();
-        take_json(unsafe {
-            orbital_kernel_dispatch(self.0, t.as_ptr(), ptr::null(), e.as_ptr(), ptr::null())
-        })
+        let (input, outs) = self.send(serde_json::json!({ "kind": "dispatch", "trait": trait_name, "event": event }));
+        Self::responses_of(input, &outs).and_then(|r| r.into_iter().next()).unwrap_or(Value::Null)
     }
 }
 
 impl Drop for Kernel {
     fn drop(&mut self) {
-        unsafe { orbital_kernel_destroy(self.0) };
+        unsafe { orbital_kernel_destroy(self.handle) };
     }
 }
 
-fn take_json(raw: *mut std::ffi::c_char) -> Value {
-    if raw.is_null() {
-        return Value::Null;
-    }
-    let value = serde_json::from_str(unsafe { CStr::from_ptr(raw) }.to_str().unwrap()).unwrap();
-    unsafe { orbital_kernel_free_string(raw) };
-    value
-}
-
-fn fired(frame: &Value) -> Vec<String> {
-    frame["fired"]
-        .as_object()
-        .map(|by_orbital| {
-            by_orbital
-                .values()
-                .flat_map(|ticks| ticks.as_array().unwrap())
-                .map(|f| f["tick"].as_str().unwrap().to_string())
-                .collect()
-        })
-        .unwrap_or_default()
+/// Whether the frame's response writes `trait_name.name`: each fixture tick writes a field of its own.
+fn wrote(frame: &Value, trait_name: &str, name: &str) -> bool {
+    written(&frame["response"], trait_name, name).is_some()
 }
 
 /// The value `response`'s frame delta writes to `frame_name.name`, if it does.
@@ -102,37 +121,19 @@ fn booted() -> Kernel {
 }
 
 #[test]
-fn the_clock_counts_every_declared_tick_and_a_tickless_schema_has_none() {
-    let kernel = booted();
-    assert_eq!(unsafe { orbital_kernel_tick_count(kernel.0) }, 3);
-    let tickless = Kernel::new(&basic_entity());
-    assert_eq!(unsafe { orbital_kernel_tick_count(tickless.0) }, 0);
-    assert!(
-        tickless.frame(0).is_null(),
-        "no declared tick: nothing ever fires"
-    );
-    assert!(tickless.frame(60_000).is_null());
-}
-
-#[test]
 fn an_interval_tick_fires_once_per_elapsed_interval_and_never_twice_in_one_pass() {
     let kernel = booted();
     kernel.frame(0);
     let early = kernel.frame(999);
     assert!(
-        !fired(&early).contains(&"beat".to_string()),
+        !wrote(&early, "Ticker", "beats"),
         "control: 999ms is not a beat: {early}"
     );
     let due = kernel.frame(1000);
-    assert_eq!(
-        fired(&due).iter().filter(|t| *t == "beat").count(),
-        1,
-        "{due}"
-    );
-    assert_eq!(field(&due, "Ticker", "beats"), 1.0);
+    assert_eq!(field(&due, "Ticker", "beats"), 1.0, "one beat, not two: {due}");
     let same_pass = kernel.frame(1000);
     assert!(
-        !fired(&same_pass).contains(&"beat".to_string()),
+        !wrote(&same_pass, "Ticker", "beats"),
         "a second pass at the same instant is not a second beat: {same_pass}"
     );
 }
@@ -176,7 +177,6 @@ fn a_frame_tick_fires_on_every_pass_including_the_first() {
     let kernel = booted();
     for (pass, now) in [0u64, 16, 33].into_iter().enumerate() {
         let frame = kernel.frame(now);
-        assert!(fired(&frame).contains(&"frameTick".to_string()), "{frame}");
         assert_eq!(
             field(&frame, "Ticker", "frames"),
             pass as f64 + 1.0,
@@ -191,25 +191,25 @@ fn a_state_guarded_tick_stops_after_the_transition_out_and_resumes_on_the_way_ba
     kernel.frame(0);
     let before = kernel.frame(1000);
     assert!(
-        fired(&before).contains(&"guardedTick".to_string()),
+        wrote(&before, "Ticker", "guarded"),
         "control: runs in `running`: {before}"
     );
 
     kernel.dispatch("Ticker", "STOP");
     let stopped = kernel.frame(2000);
     assert!(
-        !fired(&stopped).contains(&"guardedTick".to_string()),
+        !wrote(&stopped, "Ticker", "guarded"),
         "stopped: the guard blocks the tick: {stopped}"
     );
     assert!(
-        fired(&stopped).contains(&"beat".to_string()),
+        wrote(&stopped, "Ticker", "beats"),
         "an unguarded tick keeps running: {stopped}"
     );
 
     kernel.dispatch("Ticker", "RESUME");
     let resumed = kernel.frame(3000);
     assert!(
-        fired(&resumed).contains(&"guardedTick".to_string()),
+        wrote(&resumed, "Ticker", "guarded"),
         "{resumed}"
     );
 }
@@ -218,20 +218,20 @@ fn a_state_guarded_tick_stops_after_the_transition_out_and_resumes_on_the_way_ba
 fn pause_stops_the_clock_and_resume_does_not_burst_the_paused_span() {
     let kernel = booted();
     kernel.frame(0);
-    unsafe { orbital_kernel_frame_pause(kernel.0) };
+    kernel.send(serde_json::json!({ "kind": "pause" }));
     assert!(
         kernel.frame(5000).is_null(),
         "paused: even the frame tick is silent"
     );
-    unsafe { orbital_kernel_frame_resume(kernel.0) };
+    kernel.send(serde_json::json!({ "kind": "resume" }));
     let first = kernel.frame(60_000);
     assert!(
-        !fired(&first).contains(&"beat".to_string()),
+        !wrote(&first, "Ticker", "beats"),
         "resume re-captures the timestamp, the 55s pause is not a beat: {first}"
     );
     let next = kernel.frame(61_000);
     assert!(
-        fired(&next).contains(&"beat".to_string()),
+        wrote(&next, "Ticker", "beats"),
         "cadence resumes: {next}"
     );
 }
@@ -241,9 +241,9 @@ fn resume_without_a_pause_leaves_the_phase_alone() {
     let kernel = booted();
     kernel.frame(0);
     kernel.frame(400);
-    unsafe { orbital_kernel_frame_resume(kernel.0) };
+    kernel.send(serde_json::json!({ "kind": "resume" }));
     let frame = kernel.frame(1000);
-    assert!(fired(&frame).contains(&"beat".to_string()), "{frame}");
+    assert!(wrote(&frame, "Ticker", "beats"), "{frame}");
 }
 
 #[test]
@@ -251,9 +251,6 @@ fn one_frame_merges_every_due_tick_into_a_single_response() {
     let kernel = booted();
     kernel.frame(0);
     let frame = kernel.frame(1000);
-    let mut ticks = fired(&frame);
-    ticks.sort();
-    assert_eq!(ticks, ["beat", "frameTick", "guardedTick"], "{frame}");
     assert_eq!(field(&frame, "Ticker", "beats"), 1.0);
     assert_eq!(field(&frame, "Ticker", "frames"), 2.0);
     assert_eq!(field(&frame, "Ticker", "guarded"), 1.0);
@@ -271,16 +268,14 @@ fn a_tick_emit_cascades_to_its_listener_through_the_dispatch_path() {
     let frame = kernel.frame(1000);
     let dispatches = frame["dispatches"].as_array().expect("dispatches");
     assert_eq!(dispatches.len(), 1, "one emit, one cascade: {frame}");
-    assert_eq!(dispatches[0]["trait"], "Ticker");
-    assert_eq!(dispatches[0]["orbital"], "TickCounterOrbital");
     assert_eq!(
         written(&dispatches[0]["response"], "Listener", "heard").and_then(|v| v.as_f64()),
         Some(1.0),
         "the listener heard Ticker.BEAT: {frame}"
     );
     assert!(
-        dispatches[0]["serverLegs"].as_array().unwrap().is_empty(),
-        "local traits: no server leg"
+        frame["posts"].as_array().unwrap().is_empty(),
+        "local traits: no server leg: {frame}"
     );
     assert!(
         dispatches[0]["response"]["guardFailed"].is_null(),
@@ -300,39 +295,6 @@ fn a_tick_emit_cascades_to_its_listener_through_the_dispatch_path() {
         quiet["dispatches"].as_array().is_none_or(|d| d.is_empty()),
         "control: no beat, no emit, no cascade: {quiet}"
     );
-}
-
-#[test]
-fn a_frame_waits_for_an_in_flight_kernel_call() {
-    let kernel = std::sync::Arc::new(booted());
-    kernel.frame(0);
-    let lock = unsafe { &*kernel.0 }.call_lock.clone();
-    let guard = lock.write();
-    let worker = {
-        let kernel = kernel.clone();
-        std::thread::spawn(move || kernel.frame(1000))
-    };
-    std::thread::sleep(std::time::Duration::from_millis(150));
-    assert!(
-        !worker.is_finished(),
-        "the frame must queue behind the held call lock"
-    );
-    drop(guard);
-    let frame = worker.join().unwrap();
-    assert!(fired(&frame).contains(&"beat".to_string()), "{frame}");
-}
-
-#[test]
-fn control_a_frame_does_not_wait_when_no_call_is_in_flight() {
-    let kernel = std::sync::Arc::new(booted());
-    kernel.frame(0);
-    let worker = {
-        let kernel = kernel.clone();
-        std::thread::spawn(move || kernel.frame(1000))
-    };
-    std::thread::sleep(std::time::Duration::from_millis(150));
-    assert!(worker.is_finished());
-    worker.join().unwrap();
 }
 
 fn persisting_listener_schema() -> String {
@@ -375,15 +337,19 @@ fn persisting_listener_schema() -> String {
 }
 
 #[test]
-fn a_listeners_server_work_rides_a_tick_stamped_leg_and_the_ticks_own_is_counted_and_dropped() {
+fn a_listeners_server_work_rides_a_tick_stamped_leg_and_the_ticks_own_is_dropped() {
     let kernel = Kernel::new(&persisting_listener_schema());
     kernel.dispatch("Ticker", "INIT");
     kernel.frame(0);
     let frame = kernel.frame(100);
     let dispatches = frame["dispatches"].as_array().expect("dispatches");
     assert_eq!(dispatches.len(), 1, "{frame}");
-    let legs = dispatches[0]["serverLegs"].as_array().unwrap();
-    assert_eq!(legs.len(), 1, "{frame}");
+    let legs = frame["posts"].as_array().unwrap();
+    assert_eq!(
+        legs.len(),
+        1,
+        "the listener's leg alone: the saver tick's own persist has no event to replay under: {frame}"
+    );
     assert_eq!(
         legs[0]["orbital"], "Main",
         "the leg names the route it posts to: {frame}"
@@ -395,15 +361,11 @@ fn a_listeners_server_work_rides_a_tick_stamped_leg_and_the_ticks_own_is_counted
         "the leg carries the tick stamp: {frame}"
     );
     assert_eq!(leg["targetTrait"], "Persistor");
-    assert_eq!(
-        frame["droppedServerEffects"], 1,
-        "the saver tick's own persist has no event to replay under: {frame}"
-    );
 
-    let next = kernel.dispatch("Ticker", "INIT");
+    let (_, outs) = kernel.send(serde_json::json!({ "kind": "dispatch", "trait": "Ticker", "event": "INIT" }));
     assert!(
-        next["serverLegs"].as_array().unwrap().is_empty(),
-        "control: the tick's own discarded effect did not leak onto the next dispatch: {next}"
+        Kernel::posts(&outs).is_empty(),
+        "control: the tick's own discarded effect did not leak onto the next dispatch: {outs:?}"
     );
 }
 
@@ -425,7 +387,7 @@ fn a_frame_whose_tick_writes_a_shared_entity_repaints_the_bound_sibling_and_not_
     }
     kernel.frame(0);
     let frame = kernel.frame(1000);
-    assert!(fired(&frame).contains(&"step".to_string()), "{frame}");
+    assert!(wrote(&frame, "$shared::Arena", "score"), "the step tick wrote the shared score: {frame}");
     assert_eq!(painted_by(&frame, "ScoreBoard"), vec![1.0], "{frame}");
     assert!(
         frame["response"]["clientEffectsByTrait"]
@@ -500,6 +462,18 @@ fn host_shows(frame: &Value, trait_name: &str, slot: &str) -> Option<f64> {
     shown
 }
 
+/// What the frame's dispatches render for `trait_name`, in order.
+fn dispatch_shows(frame: &Value, trait_name: &str) -> Vec<f64> {
+    frame["dispatches"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|d| d["response"]["clientEffectsByTrait"].as_array().cloned().unwrap_or_default())
+        .filter(|e| e["traitName"] == trait_name)
+        .filter_map(|e| e["effect"][2]["content"].as_f64())
+        .collect()
+}
+
 fn two_tick_frame(writer_first: bool) -> Value {
     let kernel = Kernel::new(&two_tick_schema(writer_first));
     for t in ["Emitter", "Writer", "Hud"] {
@@ -512,14 +486,17 @@ fn two_tick_frame(writer_first: bool) -> Value {
 #[test]
 fn a_later_ticks_repaint_wins_over_an_earlier_ticks_dispatch_render_of_the_same_slot() {
     let frame = two_tick_frame(false);
-    assert_eq!(fired(&frame), vec!["announce", "bump"], "{frame}");
+    assert!(
+        dispatch_shows(&frame, "Hud").is_empty(),
+        "announce ran before bump, so bump's repaint replaced the dispatch render: {frame}"
+    );
     assert_eq!(host_shows(&frame, "Hud", "hud"), Some(1.0), "{frame}");
 }
 
 #[test]
 fn control_an_earlier_ticks_write_leaves_the_later_dispatch_render_standing() {
     let frame = two_tick_frame(true);
-    assert_eq!(fired(&frame), vec!["bump", "announce"], "{frame}");
+    assert_eq!(dispatch_shows(&frame, "Hud"), vec![1.0], "bump ran before announce: {frame}");
     assert_eq!(host_shows(&frame, "Hud", "hud"), Some(1.0), "{frame}");
     assert!(
         frame["dispatches"][0]["response"]["clientEffectsByTrait"]
@@ -534,36 +511,27 @@ fn visible_schema() -> String {
         serde_json::json!({
             "name": name, "linkedEntity": "E", "dispatch": "client",
             "stateMachine": { "states": [{ "name": "on", "isInitial": true }], "transitions": [] },
-            "ticks": [{ "name": "beat", "interval": 0, "whileVisible": visible, "effects": [["set", "@entity.n", 1]] }]
+            "ticks": [{ "name": "beat", "interval": 0, "whileVisible": visible, "effects": [["set", "@entity.n", ["+", "@entity.n", 1]]] }]
         })
     };
     serde_json::json!({
         "name": "App", "typeContractVersion": 1,
         "orbitals": [{
             "name": "Main",
-            "entity": { "name": "E", "persistence": "runtime", "fields": [{ "name": "id", "type": "string" }, { "name": "n", "type": "number" }] },
+            "entity": { "name": "E", "persistence": "runtime", "fields": [{ "name": "id", "type": "string" }, { "name": "n", "type": "number", "default": 0 }] },
             "traits": [tick("V", true), tick("P", false)]
         }]
     })
     .to_string()
 }
 
+/// The traits whose tick wrote `n` in the frame: each trait's tick writes its own row.
 fn fired_traits(frame: &Value) -> Vec<String> {
-    frame["fired"]
-        .as_object()
-        .map(|by_orbital| {
-            by_orbital
-                .values()
-                .flat_map(|ticks| ticks.as_array().unwrap())
-                .map(|f| f["trait"].as_str().unwrap().to_string())
-                .collect()
-        })
-        .unwrap_or_default()
+    ["P", "V"].into_iter().filter(|t| wrote(frame, t, "n")).map(str::to_string).collect()
 }
 
 fn on_screen(kernel: &Kernel, trait_name: &str, value: bool) {
-    let name = CString::new(trait_name).unwrap();
-    unsafe { orbital_kernel_set_trait_on_screen(kernel.0, name.as_ptr(), value) };
+    kernel.send(serde_json::json!({ "kind": "onScreen", "trait": trait_name, "onScreen": value }));
 }
 
 #[test]

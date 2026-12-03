@@ -26,15 +26,12 @@ fn the_count_rises_with_each_result_and_returns_to_zero_when_freed() {
         );
 
         let snapshot = orbital_kernel_snapshot(handle);
-        let missing_trait = CString::new("NoSuchTrait").unwrap();
-        let event = CString::new("INIT").unwrap();
-        let error = orbital_kernel_dispatch(
-            handle,
-            missing_trait.as_ptr(),
-            ptr::null(),
-            event.as_ptr(),
-            ptr::null(),
-        );
+        let registered = CString::new(r#"{"kind":"registered","answer":{"kind":"answered","status":404,"body":""}}"#).unwrap();
+        let dispatch = CString::new(r#"{"kind":"dispatch","trait":"TaskCRUD","event":"INIT","payload":{}}"#).unwrap();
+        assert!(orbital_kernel_post(handle, registered.as_ptr()) >= 0);
+        assert!(orbital_kernel_post(handle, dispatch.as_ptr()) >= 0);
+        orbital_kernel_run(handle, 0);
+        let error = orbital_kernel_take(handle);
         assert!(!snapshot.is_null() && !error.is_null());
         assert_eq!(orbital_kernel_outstanding_strings(), 2);
 

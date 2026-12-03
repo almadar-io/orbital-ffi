@@ -1,7 +1,7 @@
 //! `orbital_kernel_resolve_rows`: the C ABI over the kernel's one row-set resolver. The native renderers resolve a
 //! `$rowSet` marker's `ref` through it at paint; `@read` is re-checked on every call.
 
-use orbital_ffi::kernel_c_api::*;
+use crate::kernel_c_api::*;
 use serde_json::{json, Value};
 use std::ffi::{CStr, CString};
 use std::ptr;
@@ -44,7 +44,8 @@ unsafe fn kernel() -> *mut OrbitalKernelHandle {
         { "id": "t2", "title": "hidden", "owner": "u2" },
         { "id": "t3", "title": "gamma", "owner": "u1" }
     ]);
-    orbital_kernel_seed(handle, c("Ticket").as_ptr(), c(&rows.to_string()).as_ptr());
+    let rows: Vec<orbital_core::Value> = serde_json::from_value(rows).unwrap();
+    (&*handle).embedded().seed("Ticket", rows).unwrap();
     handle
 }
 
@@ -131,15 +132,15 @@ fn a_refused_init_leaves_its_reason_and_a_bad_language_bundle_is_reported() {
     let schema = std::ffi::CString::new("{not json").unwrap();
     let client = std::ffi::CString::new("c").unwrap();
     unsafe {
-        let handle = orbital_ffi::kernel_c_api::orbital_kernel_init(schema.as_ptr(), client.as_ptr());
+        let handle = orbital_kernel_init(schema.as_ptr(), client.as_ptr());
         assert!(handle.is_null());
-        let reason = orbital_ffi::kernel_c_api::orbital_kernel_init_error();
+        let reason = orbital_kernel_init_error();
         let text = std::ffi::CStr::from_ptr(reason).to_str().unwrap().to_string();
-        orbital_ffi::kernel_c_api::orbital_kernel_free_string(reason);
+        orbital_kernel_free_string(reason);
         assert!(text.contains("parse resolved schema"), "{text}");
         let bad = std::ffi::CString::new("{}").unwrap();
-        let refused = orbital_ffi::kernel_c_api::orbital_language_install(bad.as_ptr());
+        let refused = orbital_language_install(bad.as_ptr());
         assert!(!refused.is_null(), "control: a bundle without the language data is refused, never silently accepted");
-        orbital_ffi::kernel_c_api::orbital_kernel_free_string(refused);
+        orbital_kernel_free_string(refused);
     }
 }
