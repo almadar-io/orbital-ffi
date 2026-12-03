@@ -597,7 +597,8 @@
       "emittedEvents": []
     },
     "hostPaints": [],
-    "serverLegs": []
+    "serverLegs": [],
+    "surfaced": []
   },
   {
     "error": "unknown trait: NoSuchTrait"
