@@ -10,6 +10,7 @@
 //! `last_error` is a per-handle `Mutex<String>`, NOT thread-local: a UI
 //! thread and a background reconcile thread share one handle.
 
+use orbital_core::client::{ClientIn, ClientPort};
 use orbital_core::embed::{parse_theme_mode, EmbeddedKernel};
 use orbital_core::runtime::TraitSnapshot;
 use orbital_core::{EventResponse, OrbitalSchema, Value};
@@ -27,10 +28,10 @@ static OUTSTANDING_STRINGS: AtomicI64 = AtomicI64::new(0);
 /// Why the last `orbital_kernel_init` returned null: there is no handle to carry a `last_error`.
 static INIT_ERROR: Mutex<String> = Mutex::new(String::new());
 
-/// Opaque handle wrapping the embedded kernel. `last_error` is per-handle so two threads sharing
+/// Opaque handle wrapping the client port and the kernel behind it. `last_error` is per-handle so two threads sharing
 /// this pointer (the UI thread + a background reconcile thread) never race on a thread-local.
 pub struct OrbitalKernelHandle {
-    pub(crate) embedded: EmbeddedKernel,
+    port: ClientPort,
     last_error: Mutex<String>,
     /// Held for the whole of every call that runs the kernel or touches the
     /// collector: a dispatch drains ONE per-handle collector,
@@ -39,6 +40,12 @@ pub struct OrbitalKernelHandle {
     pub(crate) call_lock: Arc<RwLock<()>>,
     /// What the host declared in its `/register` answer; stateless until it has.
     topology: Mutex<orbital_core::client::bridge::HostTopology>,
+}
+
+impl OrbitalKernelHandle {
+    pub(crate) fn embedded(&self) -> &EmbeddedKernel {
+        self.port.kernel().embedded()
+    }
 }
 
 fn set_error(handle: &OrbitalKernelHandle, msg: impl Into<String>) {
@@ -141,10 +148,10 @@ pub unsafe extern "C" fn orbital_kernel_init(
             let schema: OrbitalSchema = orbital_core::json_value::program_from_json(schema_json.as_bytes())
                 .map_err(|e| InitError::Argument(format!("parse resolved schema: {e}")))?;
 
-            let embedded = EmbeddedKernel::new(schema, client_id)?;
+            let port = ClientPort::new(schema, client_id)?;
 
             Ok(OrbitalKernelHandle {
-                embedded,
+                port,
                 last_error: Mutex::new(String::new()),
                 call_lock: Arc::new(RwLock::new(())),
                 topology: Mutex::new(Default::default()),
@@ -206,6 +213,69 @@ pub unsafe extern "C" fn orbital_kernel_destroy(handle: *mut OrbitalKernelHandle
     }
 }
 
+/// Post one message into the client port (`ClientIn` JSON); nothing runs until `orbital_kernel_run`. Answers the
+/// input's number, which every `ClientOut` it causes carries; `-1` on a null handle or an unreadable message, with
+/// `last_error` set.
+///
+/// # Safety
+/// `handle` must be valid; `message_json` a valid C string.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_post(handle: *mut OrbitalKernelHandle, message_json: *const c_char) -> i64 {
+    if handle.is_null() {
+        return -1;
+    }
+    let handle_ref = &*handle;
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let text = read_str(message_json).ok_or("message_json is null/invalid utf-8")?;
+        let message: ClientIn = serde_json::from_str(text).map_err(|e| format!("parse message_json: {e}"))?;
+        i64::try_from(handle_ref.port.post(message)).map_err(|_| "the port numbered more inputs than an i64 holds".to_string())
+    }));
+    match result {
+        Ok(Ok(input)) => input,
+        Ok(Err(e)) => {
+            set_error(handle_ref, e);
+            -1
+        }
+        Err(_) => {
+            set_error(handle_ref, "panic during post");
+            -1
+        }
+    }
+}
+
+/// Run what was posted on the calling thread, at the host's monotonic `now_ms`, until every job waits on an answer.
+/// A run that finds another thread running returns at once; that thread runs this run's inputs too.
+///
+/// # Safety
+/// `handle` must be valid or null.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_run(handle: *mut OrbitalKernelHandle, now_ms: u64) {
+    if handle.is_null() {
+        return;
+    }
+    let handle_ref = &*handle;
+    if catch_unwind(AssertUnwindSafe(|| handle_ref.port.run(now_ms))).is_err() {
+        set_error(handle_ref, "panic during run");
+    }
+}
+
+/// Everything the port asks of the host now, in order: a JSON array of `ClientOut` (`[]` when nothing is owed). Free
+/// it with `orbital_kernel_free_string`.
+///
+/// # Safety
+/// `handle` must be valid.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_take(handle: *mut OrbitalKernelHandle) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    let handle_ref = &*handle;
+    match catch_unwind(AssertUnwindSafe(|| std::iter::from_fn(|| handle_ref.port.take()).collect::<Vec<_>>())) {
+        Ok(outs) => to_json(handle_ref, &outs),
+        Err(_) => json_error(handle_ref, "panic during take"),
+    }
+}
+
 /// Dispatch one event through the kernel's cross-trait cascade and report the
 /// client-facing response, the server leg to post (if any), the resolved
 /// `DispatchMode`, the pre-dispatch snapshot (`RuntimeOptimistic` only), and
@@ -238,7 +308,7 @@ pub unsafe extern "C" fn orbital_kernel_dispatch(
         let trait_name = read_str(trait_name).ok_or("trait_name is null/invalid utf-8")?;
         let event = read_str(event).ok_or("event is null/invalid utf-8")?;
         let entity_id = read_str(entity_id);
-        handle_ref.embedded.owning_orbital(trait_name)?;
+        handle_ref.embedded().owning_orbital(trait_name)?;
         let payload: Value = match read_str(payload_json) {
             Some(s) if !s.is_empty() => {
                 serde_json::from_str(s).map_err(|e| format!("parse payload_json: {e}"))?
@@ -247,7 +317,7 @@ pub unsafe extern "C" fn orbital_kernel_dispatch(
         };
 
         handle_ref
-            .embedded
+            .embedded()
             .dispatch(trait_name, entity_id, event, payload)
     }));
 
@@ -298,7 +368,7 @@ pub unsafe extern "C" fn orbital_kernel_apply_server_response(
             _ => HashSet::new(),
         };
         handle_ref
-            .embedded
+            .embedded()
             .apply_server_response(&response, &already_delivered)
     }));
 
@@ -337,7 +407,7 @@ pub unsafe extern "C" fn orbital_kernel_restore(
         let snapshot_json = read_str(snapshot_json).ok_or("snapshot_json is null/invalid utf-8")?;
         let snapshot: TraitSnapshot =
             serde_json::from_str(snapshot_json).map_err(|e| format!("parse snapshot_json: {e}"))?;
-        Ok(handle_ref.embedded.restore(trait_name, entity_id, snapshot))
+        Ok(handle_ref.embedded().restore(trait_name, entity_id, snapshot))
     }));
 
     match result {
@@ -369,7 +439,7 @@ pub unsafe extern "C" fn orbital_kernel_tick(
         let trait_name = read_str(trait_name).ok_or("trait_name is null/invalid utf-8")?;
         let tick_name = read_str(tick_name).ok_or("tick_name is null/invalid utf-8")?;
         let entity_id = read_str(entity_id);
-        handle_ref.embedded.tick(trait_name, tick_name, entity_id)
+        handle_ref.embedded().tick(trait_name, tick_name, entity_id)
     }));
 
     match result {
@@ -394,7 +464,7 @@ pub unsafe extern "C" fn orbital_kernel_frames_since(
     }
     let handle_ref = &*handle;
     let _call = handle_ref.call_lock.read();
-    let result = catch_unwind(AssertUnwindSafe(|| handle_ref.embedded.frames_since(since)));
+    let result = catch_unwind(AssertUnwindSafe(|| handle_ref.embedded().frames_since(since)));
     match result {
         Ok(Ok(delta)) => to_json(handle_ref, &delta),
         Ok(Err(e)) => json_error(handle_ref, e),
@@ -496,7 +566,7 @@ pub unsafe extern "C" fn orbital_kernel_plan_reseed(
     let _call = handle_ref.call_lock.read();
     let result = catch_unwind(AssertUnwindSafe(|| {
         let held = read_str(session_held_json).ok_or("session_held_json is null/invalid utf-8")?;
-        orbital_core::client::bridge::plans::reseed(&handle_ref.embedded, held)
+        orbital_core::client::bridge::plans::reseed(handle_ref.embedded(), held)
     }));
     match result {
         Ok(plan) => json_value(handle_ref, plan),
@@ -540,7 +610,7 @@ pub unsafe extern "C" fn orbital_kernel_resync_leg(
     let handle_ref = &*handle;
     let result = catch_unwind(AssertUnwindSafe(|| {
         let session = read_str(session).ok_or("session is null/invalid utf-8")?;
-        Ok::<_, String>(orbital_core::client::bridge::plans::resync(&handle_ref.embedded, session, since))
+        Ok::<_, String>(orbital_core::client::bridge::plans::resync(handle_ref.embedded(), session, since))
     }));
     match result {
         Ok(leg) => json_value(handle_ref, leg),
@@ -566,7 +636,7 @@ pub unsafe extern "C" fn orbital_kernel_stateful_leg(
     let result = catch_unwind(AssertUnwindSafe(|| {
         let leg_json = read_str(leg_json).ok_or("leg_json is null/invalid utf-8")?;
         let leg: orbital_core::EventRequest = serde_json::from_str(leg_json).map_err(|e| format!("parse leg_json: {e}"))?;
-        Ok::<_, String>(handle_ref.embedded.stateful_leg(leg))
+        Ok::<_, String>(handle_ref.embedded().stateful_leg(leg))
     }));
     match result {
         Ok(leg) => json_value(handle_ref, leg),
@@ -601,7 +671,7 @@ pub unsafe extern "C" fn orbital_kernel_frame(
     }
     let handle_ref = &*handle;
     let _call = handle_ref.call_lock.write();
-    match catch_unwind(AssertUnwindSafe(|| handle_ref.embedded.frame(now_ms))) {
+    match catch_unwind(AssertUnwindSafe(|| handle_ref.embedded().frame(now_ms))) {
         Ok(Ok(Some(wire))) => {
             if let Some(first) = wire.errors.first() {
                 set_error(handle_ref, first.clone());
@@ -625,7 +695,7 @@ pub unsafe extern "C" fn orbital_kernel_frame_pause(handle: *mut OrbitalKernelHa
     }
     let handle_ref = &*handle;
     let _call = handle_ref.call_lock.write();
-    handle_ref.embedded.frame_pause();
+    handle_ref.embedded().frame_pause();
 }
 
 /// Restart the native tick clock after `orbital_kernel_frame_pause`: the paused span is never
@@ -640,7 +710,7 @@ pub unsafe extern "C" fn orbital_kernel_frame_resume(handle: *mut OrbitalKernelH
     }
     let handle_ref = &*handle;
     let _call = handle_ref.call_lock.write();
-    handle_ref.embedded.frame_resume();
+    handle_ref.embedded().frame_resume();
 }
 
 /// How many `(trait, tick)` pairs the schema declares; a host with `0` never starts a frame loop.
@@ -652,7 +722,7 @@ pub unsafe extern "C" fn orbital_kernel_tick_count(handle: *mut OrbitalKernelHan
     if handle.is_null() {
         return 0;
     }
-    i32::try_from((*handle).embedded.tick_count()).unwrap_or(i32::MAX)
+    i32::try_from((*handle).embedded().tick_count()).unwrap_or(i32::MAX)
 }
 
 /// Current state name for a trait instance, or `""` when unset. Plain string,
@@ -675,7 +745,7 @@ pub unsafe extern "C" fn orbital_kernel_get_state(
     let result = catch_unwind(AssertUnwindSafe(|| -> Result<String, String> {
         let trait_name = read_str(trait_name).ok_or("trait_name is null/invalid utf-8")?;
         let entity_id = read_str(entity_id);
-        Ok(handle_ref.embedded.get_state(trait_name, entity_id))
+        Ok(handle_ref.embedded().get_state(trait_name, entity_id))
     }));
 
     match result {
@@ -707,7 +777,7 @@ pub unsafe extern "C" fn orbital_kernel_snapshot(handle: *mut OrbitalKernelHandl
     }
     let handle_ref = &*handle;
     let _call = handle_ref.call_lock.read();
-    match catch_unwind(AssertUnwindSafe(|| handle_ref.embedded.snapshot())) {
+    match catch_unwind(AssertUnwindSafe(|| handle_ref.embedded().snapshot())) {
         Ok(snapshot) => to_json(handle_ref, &snapshot),
         Err(_) => json_error(handle_ref, "panic during snapshot"),
     }
@@ -734,7 +804,7 @@ pub unsafe extern "C" fn orbital_kernel_resolve_rows(
         let ref_json = read_str(ref_json).ok_or("ref_json is null/invalid utf-8")?;
         let reference: orbital_core::runtime::row_query::RowSetRef =
             serde_json::from_str(ref_json).map_err(|e| format!("parse ref_json: {e}"))?;
-        handle_ref.embedded.resolve_rows(&reference)
+        handle_ref.embedded().resolve_rows(&reference)
     }));
     match result {
         Ok(Ok(page)) => to_json(handle_ref, &page),
@@ -765,7 +835,7 @@ pub unsafe extern "C" fn orbital_kernel_set_theme_mode(
     }));
 
     match result {
-        Ok(Ok(mode)) => handle_ref.embedded.set_theme_mode(mode),
+        Ok(Ok(mode)) => handle_ref.embedded().set_theme_mode(mode),
         Ok(Err(e)) => set_error(handle_ref, e),
         Err(_) => set_error(handle_ref, "panic during set_theme_mode"),
     }
@@ -792,7 +862,7 @@ pub unsafe extern "C" fn orbital_kernel_set_trait_on_screen(
         read_str(trait_name).ok_or("trait_name is null/invalid utf-8")
     }));
     match result {
-        Ok(Ok(name)) => handle_ref.embedded.set_trait_on_screen(name, on_screen),
+        Ok(Ok(name)) => handle_ref.embedded().set_trait_on_screen(name, on_screen),
         Ok(Err(e)) => set_error(handle_ref, e),
         Err(_) => set_error(handle_ref, "panic during set_trait_on_screen"),
     }
@@ -820,7 +890,7 @@ pub unsafe extern "C" fn orbital_kernel_seed(
         let rows_json = read_str(rows_json).ok_or("rows_json is null/invalid utf-8")?;
         let rows: Vec<Value> =
             serde_json::from_str(rows_json).map_err(|e| format!("parse rows_json: {e}"))?;
-        handle_ref.embedded.seed(entity_type, rows)
+        handle_ref.embedded().seed(entity_type, rows)
     }));
 
     match result {
@@ -857,7 +927,7 @@ pub unsafe extern "C" fn orbital_kernel_remount(
     let _call = handle_ref.call_lock.write();
     match catch_unwind(AssertUnwindSafe(|| read_traits(traits_json))) {
         Ok(Ok(traits)) => {
-            handle_ref.embedded.remount(traits);
+            handle_ref.embedded().remount(traits);
         }
         Ok(Err(e)) => set_error(handle_ref, e),
         Err(_) => set_error(handle_ref, "panic during remount"),
@@ -882,7 +952,7 @@ pub unsafe extern "C" fn orbital_kernel_mount(
     let handle_ref = &*handle;
     let _call = handle_ref.call_lock.write();
     match catch_unwind(AssertUnwindSafe(|| read_traits(traits_json))) {
-        Ok(Ok(traits)) => handle_ref.embedded.mount(traits),
+        Ok(Ok(traits)) => handle_ref.embedded().mount(traits),
         Ok(Err(e)) => set_error(handle_ref, e),
         Err(_) => set_error(handle_ref, "panic during mount"),
     }
@@ -936,6 +1006,9 @@ pub const DEBUG_C_SYMBOLS: &[&str] = &["orbital_kernel_outstanding_strings"];
 pub const KERNEL_C_SYMBOLS: &[&str] = &[
     "orbital_kernel_init",
     "orbital_kernel_destroy",
+    "orbital_kernel_post",
+    "orbital_kernel_run",
+    "orbital_kernel_take",
     "orbital_kernel_dispatch",
     "orbital_kernel_apply_server_response",
     "orbital_kernel_restore",
@@ -1100,6 +1173,73 @@ pub(crate) mod tests {
         orbital_kernel_init(schema_json.as_ptr(), client_id.as_ptr())
     }
 
+    unsafe fn post(handle: *mut OrbitalKernelHandle, message: serde_json::Value) -> i64 {
+        orbital_kernel_post(handle, cstr(&message.to_string()).as_ptr())
+    }
+
+    unsafe fn take(handle: *mut OrbitalKernelHandle) -> Vec<serde_json::Value> {
+        let out = orbital_kernel_take(handle);
+        assert!(!out.is_null());
+        let outs = serde_json::from_str(CStr::from_ptr(out).to_str().unwrap()).unwrap();
+        orbital_kernel_free_string(out);
+        outs
+    }
+
+    /// P-058 W12: a phone drives the kernel through `post`, `run` and `take` alone: it answers the register, then each
+    /// `post` out with the raw answer, and the input it posted ends `done`.
+    #[test]
+    fn a_host_drives_a_dispatch_through_post_run_and_take() {
+        unsafe {
+            let handle = init_handle();
+            let input = post(handle, serde_json::json!({ "kind": "dispatch", "trait": "TaskCRUD", "event": "INIT", "payload": {} }));
+            assert_eq!(input, 0);
+            let mut kinds = Vec::new();
+            for _ in 0..8 {
+                orbital_kernel_run(handle, 0);
+                let outs = take(handle);
+                if outs.is_empty() {
+                    break;
+                }
+                for out in outs {
+                    let kind = out["kind"].as_str().unwrap().to_string();
+                    match kind.as_str() {
+                        "register" => {
+                            post(handle, serde_json::json!({ "kind": "registered", "answer": { "kind": "answered", "status": 404, "body": "" } }));
+                        }
+                        "post" => {
+                            assert_eq!(out["leg"]["event"], "INIT", "{out}");
+                            let body = serde_json::json!({ "success": true }).to_string();
+                            post(handle, serde_json::json!({ "kind": "answer", "ask": out["ask"], "answer": { "kind": "answered", "status": 200, "body": body } }));
+                        }
+                        "done" => assert_eq!(out["input"], input, "{out}"),
+                        _ => {}
+                    }
+                    kinds.push(kind);
+                }
+            }
+            for kind in ["register", "local", "post", "done"] {
+                assert!(kinds.iter().any(|k| k == kind), "{kind} in {kinds:?}");
+            }
+            assert!(!kinds.iter().any(|k| k == "failed"), "{kinds:?}");
+            orbital_kernel_destroy(handle);
+        }
+    }
+
+    #[test]
+    fn control_a_message_the_port_cannot_read_is_refused_with_its_reason() {
+        unsafe {
+            let handle = init_handle();
+            assert_eq!(post(handle, serde_json::json!({ "kind": "nonsense" })), -1);
+            let error = orbital_kernel_last_error(handle);
+            let message = CStr::from_ptr(error).to_str().unwrap().to_string();
+            orbital_kernel_free_string(error);
+            assert!(message.starts_with("parse message_json"), "{message}");
+            assert!(take(handle).is_empty(), "control: a refused message causes nothing");
+            assert_eq!(orbital_kernel_post(ptr::null_mut(), ptr::null()), -1, "edge: a null handle");
+            orbital_kernel_destroy(handle);
+        }
+    }
+
     #[test]
     fn init_destroy_round_trip() {
         unsafe {
@@ -1255,7 +1395,7 @@ pub(crate) mod tests {
             );
             dispatch_json(handle, "Driver", "INIT");
             dispatch_json(handle, "Hud", "INIT");
-            let before = (*handle).embedded.kernel().snapshot_trait("Driver", None);
+            let before = (*handle).embedded().kernel().snapshot_trait("Driver", None);
             let bumped = dispatch_json(handle, "Driver", "BUMP");
             assert_eq!(painted(&bumped["response"], "Hud"), vec![1.0], "{bumped}");
             let t = cstr("Driver");

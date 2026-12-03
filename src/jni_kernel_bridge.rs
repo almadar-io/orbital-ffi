@@ -21,6 +21,7 @@ use crate::kernel_c_api::{
     orbital_kernel_declare_topology, orbital_kernel_frames_since, orbital_kernel_free_string,
     orbital_kernel_mount_legs, orbital_kernel_plan_dispatch, orbital_kernel_plan_reseed, orbital_kernel_resync_leg, orbital_kernel_stateful_leg, orbital_kernel_get_state,
     orbital_kernel_init, orbital_kernel_init_error, orbital_kernel_last_error,
+    orbital_kernel_post, orbital_kernel_run, orbital_kernel_take,
     orbital_kernel_mount, orbital_kernel_outstanding_strings, orbital_kernel_remount,
     orbital_kernel_resolve_rows, orbital_kernel_restore, orbital_kernel_seed,
     orbital_kernel_set_theme_mode, orbital_kernel_set_trait_on_screen, orbital_kernel_snapshot,
@@ -47,6 +48,9 @@ pub const KERNEL_JNI_SYMBOLS: &[&str] = &[
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeInitError",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeInstallLanguage",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeDestroy",
+    "Java_generated_patterns_core_OrbitalKernelBridge_nativePost",
+    "Java_generated_patterns_core_OrbitalKernelBridge_nativeRun",
+    "Java_generated_patterns_core_OrbitalKernelBridge_nativeTake",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeDispatch",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeApplyServerResponse",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeRestore",
@@ -129,6 +133,46 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeDe
     handle: jlong,
 ) {
     let _ = catch_panic(|| unsafe { orbital_kernel_destroy(handle_of(handle)) });
+}
+
+/// JNI entry: `OrbitalKernelBridge.nativePost(handle, messageJson)`: the input number, `-1` when the message is refused.
+#[no_mangle]
+pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativePost<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    message_json: JString<'local>,
+) -> jlong {
+    let outcome = catch_panic(|| {
+        let message_json = required_cstring(&mut env, &message_json)?;
+        Some(unsafe { orbital_kernel_post(handle_of(handle), message_json.as_ptr()) })
+    });
+    outcome.ok().flatten().unwrap_or(-1)
+}
+
+/// JNI entry: `OrbitalKernelBridge.nativeRun(handle, nowMs)`.
+#[no_mangle]
+pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeRun<'local>(
+    _env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    now_ms: jlong,
+) {
+    let _ = catch_panic(|| unsafe { orbital_kernel_run(handle_of(handle), now_ms.max(0) as u64) });
+}
+
+/// JNI entry: `OrbitalKernelBridge.nativeTake(handle)`: the `ClientOut` JSON array owed now.
+#[no_mangle]
+pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeTake<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+) -> jstring {
+    let outcome = catch_panic(|| {
+        let raw = unsafe { orbital_kernel_take(handle_of(handle)) };
+        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
+    });
+    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeDispatch(handle, trait, entityId, event, payloadJson)`.
