@@ -250,6 +250,35 @@ pub unsafe extern "C" fn orbital_kernel_take(handle: *mut OrbitalKernelHandle) -
     }
 }
 
+/// The dispatch a host's answer to a host ask starts, by the one rule every client host returns its asks through
+/// (`client_core::host_ask_route_json`): `{ trait, entityId?, event, payload }` JSON, `null` when the ask declared no
+/// route for the outcome. `completion_json` is the ask's declared completion, `outcome_json` `{ ok }`, `{ error, kind }`
+/// or `{ unprovided }`. Free it with `orbital_kernel_free_string`.
+///
+/// # Safety
+/// `handle` must be valid; both strings valid C strings.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_host_ask_route(
+    handle: *mut OrbitalKernelHandle,
+    completion_json: *const c_char,
+    outcome_json: *const c_char,
+) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    let handle_ref = &*handle;
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let completion = read_str(completion_json).ok_or("completion_json is null/invalid utf-8")?;
+        let outcome = read_str(outcome_json).ok_or("outcome_json is null/invalid utf-8")?;
+        orbital_core::client::client_core::host_ask_route_json(completion, outcome)
+    }));
+    match result {
+        Ok(Ok(route)) => to_json(handle_ref, &route),
+        Ok(Err(e)) => json_error(handle_ref, e),
+        Err(_) => json_error(handle_ref, "panic during host_ask_route"),
+    }
+}
+
 /// The frame delta a painter at version `since` of this kernel's frames needs (`FrameDelta` JSON): empty when it is
 /// current, else a snapshot of every frame (EXEC-DIST-7). Free it with `orbital_kernel_free_string`.
 ///
@@ -435,6 +464,7 @@ pub const KERNEL_C_SYMBOLS: &[&str] = &[
     "orbital_kernel_post",
     "orbital_kernel_run",
     "orbital_kernel_take",
+    "orbital_kernel_host_ask_route",
     "orbital_kernel_get_state",
     "orbital_kernel_snapshot",
     "orbital_kernel_resolve_rows",
@@ -521,6 +551,43 @@ pub(crate) mod tests {
 
     fn cstr(s: &str) -> CString {
         CString::new(s).unwrap()
+    }
+
+    unsafe fn host_ask_route(handle: *mut OrbitalKernelHandle, completion: serde_json::Value, outcome: serde_json::Value) -> serde_json::Value {
+        let (completion, outcome) = (cstr(&completion.to_string()), cstr(&outcome.to_string()));
+        let raw = orbital_kernel_host_ask_route(handle, completion.as_ptr(), outcome.as_ptr());
+        let value = serde_json::from_str(CStr::from_ptr(raw).to_str().unwrap()).unwrap();
+        orbital_kernel_free_string(raw);
+        value
+    }
+
+    /// P-058 step 11 port stage: a phone returns a host ask through the kernel's one rule (the web host's
+    /// `hostAskRoute`), so the route it fires and the payload it carries are never the template's own copy.
+    #[test]
+    fn a_host_ask_answer_is_the_dispatch_the_kernel_names() {
+        unsafe {
+            let handle = init_handle();
+            let completion = serde_json::json!({ "trait": "Auth", "entityId": "row-1", "key": "in", "success": "SIGNED_IN", "failure": "SIGN_IN_FAILED" });
+            let ok = host_ask_route(handle, completion.clone(), serde_json::json!({ "ok": { "uid": "u1" } }));
+            assert_eq!(ok, serde_json::json!({ "trait": "Auth", "entityId": "row-1", "event": "SIGNED_IN", "payload": { "uid": "u1", "key": "in" } }));
+            let refused = host_ask_route(handle, completion, serde_json::json!({ "error": "denied by the provider", "kind": "denied" }));
+            assert_eq!(refused["event"], "SIGN_IN_FAILED");
+            assert_eq!(refused["payload"], serde_json::json!({ "error": "denied by the provider", "kind": "denied", "key": "in" }));
+            orbital_kernel_destroy(handle);
+        }
+    }
+
+    /// Control: an outcome the ask declared no route for fires nothing; an unreadable outcome is the error, never a route.
+    #[test]
+    fn control_a_host_ask_outcome_with_no_declared_route_names_no_dispatch() {
+        unsafe {
+            let handle = init_handle();
+            let completion = serde_json::json!({ "trait": "Auth", "success": "SIGNED_IN" });
+            assert_eq!(host_ask_route(handle, completion.clone(), serde_json::json!({ "error": "no", "kind": "denied" })), serde_json::Value::Null);
+            let unreadable = host_ask_route(handle, completion, serde_json::json!({ "maybe": true }));
+            assert!(unreadable["error"].as_str().is_some_and(|e| e.contains("outcome_json")), "{unreadable}");
+            orbital_kernel_destroy(handle);
+        }
     }
 
     unsafe fn init_handle() -> *mut OrbitalKernelHandle {

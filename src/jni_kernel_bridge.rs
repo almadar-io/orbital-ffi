@@ -20,7 +20,7 @@ use crate::kernel_c_api::{
     orbital_kernel_get_state, orbital_kernel_init, orbital_kernel_init_error,
     orbital_kernel_last_error, orbital_kernel_outstanding_strings, orbital_kernel_post,
     orbital_kernel_resolve_rows, orbital_kernel_run, orbital_kernel_set_theme_mode,
-    orbital_kernel_snapshot, orbital_kernel_take, orbital_language_install, OrbitalKernelHandle,
+    orbital_kernel_host_ask_route, orbital_kernel_snapshot, orbital_kernel_take, orbital_language_install, OrbitalKernelHandle,
 };
 use jni::objects::{JClass, JString};
 use jni::sys::{jlong, jstring};
@@ -45,6 +45,7 @@ pub const KERNEL_JNI_SYMBOLS: &[&str] = &[
     "Java_generated_patterns_core_OrbitalKernelBridge_nativePost",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeRun",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeTake",
+    "Java_generated_patterns_core_OrbitalKernelBridge_nativeHostAskRoute",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeFramesSince",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeGetState",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeSnapshot",
@@ -145,6 +146,25 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeTa
 ) -> jstring {
     let outcome = catch_panic(|| {
         let raw = unsafe { orbital_kernel_take(handle_of(handle)) };
+        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
+    });
+    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
+}
+
+/// JNI entry: `OrbitalKernelBridge.nativeHostAskRoute(handle, completionJson, outcomeJson)`: the dispatch a host ask's
+/// outcome starts (`{ trait, entityId?, event, payload }` JSON), `null` JSON when its ask declared no route for it.
+#[no_mangle]
+pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeHostAskRoute<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    completion_json: JString<'local>,
+    outcome_json: JString<'local>,
+) -> jstring {
+    let outcome = catch_panic(|| {
+        let completion_json = required_cstring(&mut env, &completion_json)?;
+        let outcome_json = required_cstring(&mut env, &outcome_json)?;
+        let raw = unsafe { orbital_kernel_host_ask_route(handle_of(handle), completion_json.as_ptr(), outcome_json.as_ptr()) };
         Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
     });
     outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
