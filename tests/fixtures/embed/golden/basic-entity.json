@@ -593,7 +593,9 @@
     "response": {
       "success": true,
       "transitioned": false,
-      "states": {},
+      "states": {
+        "TaskCRUD": "browsing"
+      },
       "emittedEvents": []
     },
     "hostPaints": [],
