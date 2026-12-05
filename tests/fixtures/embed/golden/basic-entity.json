@@ -100,6 +100,8 @@
           "from": "listing",
           "to": "listing",
           "event": "INIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -211,6 +213,8 @@
           "from": "listing",
           "to": "creating",
           "event": "CREATE",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -326,6 +330,8 @@
           "from": "creating",
           "to": "listing",
           "event": "SAVE",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -463,6 +469,8 @@
           "from": "listing",
           "to": "editing",
           "event": "EDIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -1737,6 +1745,8 @@
           "from": "listing",
           "to": "listing",
           "event": "INIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }

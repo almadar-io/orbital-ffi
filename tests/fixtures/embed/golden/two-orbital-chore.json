@@ -97,6 +97,8 @@
           "from": "listing",
           "to": "listing",
           "event": "INIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -237,6 +239,8 @@
           "from": "listing",
           "to": "listing",
           "event": "INIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }

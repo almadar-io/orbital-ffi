@@ -48,6 +48,8 @@
           "from": "running",
           "to": "running",
           "event": "INIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -95,6 +97,8 @@
           "from": "showing",
           "to": "showing",
           "event": "INIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -141,6 +145,8 @@
           "from": "showing",
           "to": "showing",
           "event": "INIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }

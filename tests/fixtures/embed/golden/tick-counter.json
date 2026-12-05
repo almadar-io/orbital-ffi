@@ -50,6 +50,8 @@
           "from": "running",
           "to": "running",
           "event": "INIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -93,6 +95,8 @@
           "from": "idle",
           "to": "idle",
           "event": "INIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -301,6 +305,8 @@
               "from": "idle",
               "to": "idle",
               "event": "HEARD",
+              "owner": "session",
+              "crossing": false,
               "firedArm": 0,
               "effects": []
             }
@@ -517,6 +523,8 @@
               "from": "idle",
               "to": "idle",
               "event": "HEARD",
+              "owner": "session",
+              "crossing": false,
               "firedArm": 0,
               "effects": []
             }
@@ -635,6 +643,8 @@
           "from": "running",
           "to": "stopped",
           "event": "STOP",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -768,6 +778,8 @@
               "from": "idle",
               "to": "idle",
               "event": "HEARD",
+              "owner": "session",
+              "crossing": false,
               "firedArm": 0,
               "effects": []
             }
@@ -820,6 +832,8 @@
           "from": "stopped",
           "to": "running",
           "event": "RESUME",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -958,6 +972,8 @@
               "from": "idle",
               "to": "idle",
               "event": "HEARD",
+              "owner": "session",
+              "crossing": false,
               "firedArm": 0,
               "effects": []
             }

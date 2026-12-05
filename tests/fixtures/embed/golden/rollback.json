@@ -48,6 +48,8 @@
           "from": "idle",
           "to": "idle",
           "event": "INIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -94,6 +96,8 @@
           "from": "idle",
           "to": "idle",
           "event": "INIT",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -160,6 +164,8 @@
           "from": "idle",
           "to": "idle",
           "event": "BUMP",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
@@ -270,6 +276,8 @@
           "from": "idle",
           "to": "idle",
           "event": "BUMP",
+          "owner": "session",
+          "crossing": false,
           "firedArm": 0,
           "effects": []
         }
