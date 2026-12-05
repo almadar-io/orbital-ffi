@@ -12,6 +12,9 @@ mod c_abi_session;
 #[path = "../benches/c_abi_fixtures/scenario_bench.rs"]
 mod scenario_bench;
 
+#[path = "host_twin/mod.rs"]
+mod host_twin;
+
 use c_abi_session::CAbiDriver;
 use scenario_bench::{compare_traces, load_fixtures, reference_traces, run_scenario};
 use std::path::PathBuf;
