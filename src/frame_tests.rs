@@ -559,3 +559,18 @@ fn control_a_visible_tick_the_native_host_never_reported_fires() {
     names.sort();
     assert_eq!(names, ["P", "V"]);
 }
+
+#[test]
+fn the_schedule_read_over_the_c_abi_is_the_record_the_kernel_followed() {
+    use orbital_core::runtime::kernel::schedule::Schedule;
+    let kernel = Kernel::new(&fixture("tick-counter"));
+    let schedule = Schedule::new();
+    schedule.run_free();
+    unsafe { &*kernel.handle }.embedded().kernel().follow_schedule(schedule.clone(), "program");
+    kernel.frame(1_000);
+    let raw = unsafe { crate::kernel_c_api::orbital_kernel_schedule(kernel.handle) };
+    assert!(!raw.is_null(), "schedule");
+    let read: Value = serde_json::from_str(unsafe { CStr::from_ptr(raw) }.to_str().unwrap()).unwrap();
+    unsafe { orbital_kernel_free_string(raw) };
+    assert_eq!(read, serde_json::to_value(schedule.recorded()).unwrap());
+}

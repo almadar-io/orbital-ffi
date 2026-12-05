@@ -357,6 +357,23 @@ pub unsafe extern "C" fn orbital_kernel_snapshot(handle: *mut OrbitalKernelHandl
     }
 }
 
+/// The entries the schedule this kernel follows recorded (`RuntimeKernel::recorded_schedule`), as a JSON array in the
+/// shape host twins spell them; `[]` while the kernel follows none.
+///
+/// # Safety
+/// `handle` must be valid.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_schedule(handle: *mut OrbitalKernelHandle) -> *mut c_char {
+    if handle.is_null() {
+        return ptr::null_mut();
+    }
+    let handle_ref = &*handle;
+    match catch_unwind(AssertUnwindSafe(|| handle_ref.embedded().kernel().recorded_schedule())) {
+        Ok(recorded) => to_json(handle_ref, &recorded),
+        Err(_) => json_error(handle_ref, "panic during schedule"),
+    }
+}
+
 /// Resolve a row-set reference (`ref_json` = a `RowSetRef`, the `ref` of a `$rowSet` marker) through the
 /// kernel's one resolver (`RuntimeKernel::resolve_rows`): the rows as they are now, re-checked against the
 /// `@read` policy of the identity bound to the handle's session (anonymous when none is), with the re-counted total, as `{"rows": [...], "total": N}`. A reference
