@@ -16,7 +16,7 @@ use crate::jni_util::{
     catch_panic, optional_cstring, required_cstring, string_to_jstring, take_c_string_as_jstring,
 };
 use crate::kernel_c_api::{
-    orbital_kernel_destroy, orbital_kernel_frames_since, orbital_kernel_free_string,
+    record_bridge_panic, orbital_kernel_destroy, orbital_kernel_frames_since, orbital_kernel_free_string,
     orbital_kernel_get_state, orbital_kernel_init, orbital_kernel_init_error,
     orbital_kernel_last_error, orbital_kernel_outstanding_strings, orbital_kernel_post,
     orbital_kernel_resolve_rows, orbital_kernel_run, orbital_kernel_set_theme_mode,
@@ -57,6 +57,17 @@ pub const KERNEL_JNI_SYMBOLS: &[&str] = &[
 
 fn handle_of(handle: jlong) -> *mut OrbitalKernelHandle {
     handle as *mut OrbitalKernelHandle
+}
+
+/// The call's answer, or `sentinel` when it answered nothing; a caught panic is first recorded on `handle`'s `last_error`.
+fn settle<T>(handle: jlong, outcome: Result<Option<T>, String>, sentinel: T) -> T {
+    match outcome {
+        Ok(answer) => answer.unwrap_or(sentinel),
+        Err(message) => {
+            unsafe { record_bridge_panic(handle_of(handle), &message) };
+            sentinel
+        }
+    }
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeInitFromFile(path, clientId)`: [`nativeInit`] with the resolved schema read
@@ -123,7 +134,7 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativePo
         let message_json = required_cstring(&mut env, &message_json)?;
         Some(unsafe { orbital_kernel_post(handle_of(handle), message_json.as_ptr()) })
     });
-    outcome.ok().flatten().unwrap_or(-1)
+    settle(handle, outcome, -1)
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeRun(handle, nowMs)`.
@@ -134,7 +145,8 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeRu
     handle: jlong,
     now_ms: jlong,
 ) {
-    let _ = catch_panic(|| unsafe { orbital_kernel_run(handle_of(handle), now_ms.max(0) as u64) });
+    let outcome = catch_panic(|| unsafe { orbital_kernel_run(handle_of(handle), now_ms.max(0) as u64) });
+    settle(handle, outcome.map(Some), ());
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeTake(handle)`: the `ClientOut` JSON array owed now.
@@ -148,7 +160,7 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeTa
         let raw = unsafe { orbital_kernel_take(handle_of(handle)) };
         Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
     });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
+    settle(handle, outcome, std::ptr::null_mut())
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeHostAskRoute(handle, completionJson, outcomeJson)`: the dispatch a host ask's
@@ -167,7 +179,7 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeHo
         let raw = unsafe { orbital_kernel_host_ask_route(handle_of(handle), completion_json.as_ptr(), outcome_json.as_ptr()) };
         Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
     });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
+    settle(handle, outcome, std::ptr::null_mut())
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeFramesSince(handle, since)`: the `FrameDelta` JSON a painter at `since` needs.
@@ -184,7 +196,7 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeFr
         let raw = unsafe { orbital_kernel_frames_since(handle_of(handle), since.max(0) as u64) };
         Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
     });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
+    settle(handle, outcome, std::ptr::null_mut())
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeOutstandingStrings()`.
@@ -221,7 +233,7 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeGe
         };
         Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
     });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
+    settle(handle, outcome, std::ptr::null_mut())
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeSnapshot(handle)`.
@@ -235,7 +247,7 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeSn
         let raw = unsafe { orbital_kernel_snapshot(handle_of(handle)) };
         unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) }
     });
-    outcome.unwrap_or(std::ptr::null_mut())
+    settle(handle, outcome.map(Some), std::ptr::null_mut())
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeResolveRows(handle, refJson)`.
@@ -253,7 +265,7 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeRe
         let raw = unsafe { orbital_kernel_resolve_rows(handle_of(handle), ref_json.as_ptr()) };
         Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
     });
-    outcome.ok().flatten().unwrap_or(std::ptr::null_mut())
+    settle(handle, outcome, std::ptr::null_mut())
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeSetThemeMode(handle, mode)`.
@@ -266,11 +278,12 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeSe
     handle: jlong,
     mode: JString<'local>,
 ) {
-    let _ = catch_panic(|| {
+    let outcome = catch_panic(|| {
         let mode = required_cstring(&mut env, &mode)?;
         unsafe { orbital_kernel_set_theme_mode(handle_of(handle), mode.as_ptr()) };
         Some(())
     });
+    settle(handle, outcome, ());
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeLastError(handle)`. Always returns a

@@ -42,6 +42,16 @@ fn set_error(handle: &OrbitalKernelHandle, msg: impl Into<String>) {
     *handle.last_error.lock() = msg.into();
 }
 
+/// Record a panic a bridge caught around a call on `handle`; a null handle has no channel to carry it.
+///
+/// # Safety
+/// `handle` must be valid or null.
+pub(crate) unsafe fn record_bridge_panic(handle: *mut OrbitalKernelHandle, message: &str) {
+    if let Some(handle_ref) = handle.as_ref() {
+        set_error(handle_ref, message);
+    }
+}
+
 /// Read a `*const c_char` as `&str`, `None` for a null pointer or invalid UTF-8.
 ///
 /// # Safety
