@@ -2,7 +2,7 @@
 name = "orbital-ffi"
 version = "18.0.0"
 edition = "2021"
-license = "BUSL-1.1"
+license = "FSL-1.1-ALv2"
 repository = "https://github.com/almadar-io/orbital-ffi"
 description = "The one native library both mobile shells link: renderer C ABI + kernel C ABI + JNI forwarders"
 
