@@ -8,101 +8,9 @@
     },
     "response": {
       "success": true,
-      "transitioned": true,
-      "states": {
-        "ChoreCRUD": "listing"
-      },
-      "emittedEvents": [],
-      "frames": {
-        "session": "$program",
-        "from": 0,
-        "to": 1,
-        "ops": [
-          [
-            "clear"
-          ],
-          [
-            "put",
-            "ChoreCRUD",
-            {}
-          ]
-        ]
-      },
-      "clientEffectsByTrait": [
-        {
-          "traitName": "ChoreCRUD",
-          "effect": [
-            "render-ui",
-            "main",
-            {
-              "actions": [
-                {
-                  "event": "CREATE",
-                  "label": "New Chore"
-                }
-              ],
-              "title": "Chores",
-              "type": "page-header"
-            }
-          ],
-          "event": "INIT",
-          "fromState": "listing"
-        },
-        {
-          "traitName": "ChoreCRUD",
-          "effect": [
-            "render-ui",
-            "main",
-            {
-              "columns": [
-                {
-                  "key": "title",
-                  "label": "Title",
-                  "type": "string"
-                },
-                {
-                  "key": "completed",
-                  "label": "Completed",
-                  "type": "boolean"
-                },
-                {
-                  "key": "createdAt",
-                  "label": "Created",
-                  "type": "timestamp"
-                }
-              ],
-              "entity": {
-                "completed": false
-              },
-              "itemActions": [
-                {
-                  "event": "EDIT",
-                  "label": "Edit"
-                },
-                {
-                  "event": "DELETE",
-                  "label": "Delete"
-                }
-              ],
-              "type": "table-view"
-            }
-          ],
-          "event": "INIT",
-          "fromState": "listing"
-        }
-      ],
-      "transitions": [
-        {
-          "trait": "ChoreCRUD",
-          "from": "listing",
-          "to": "listing",
-          "event": "INIT",
-          "owner": "session",
-          "crossing": false,
-          "firedArm": 0,
-          "effects": []
-        }
-      ]
+      "transitioned": false,
+      "states": {},
+      "emittedEvents": []
     },
     "serverLegs": [
       {
@@ -115,20 +23,12 @@
           "targetTrait": "ChoreCRUD",
           "clientId": "golden-client",
           "sourceTrait": "ChoreCRUD",
-          "traits": [
-            {
-              "trait": "ChoreCRUD",
-              "from": "listing",
-              "event": "INIT"
-            }
-          ],
           "residence": "server",
           "framesProtocol": 2
         }
       }
     ],
     "mode": "persistedAwaited",
-    "snapshot": null,
     "alreadyDelivered": [
       [
         "ChoreCRUD",
@@ -139,7 +39,7 @@
       {
         "trait": "ChoreCRUD",
         "event": "INIT",
-        "from": "listing"
+        "from": ""
       }
     ],
     "statefulLeg": null
@@ -153,98 +53,9 @@
     },
     "response": {
       "success": true,
-      "transitioned": true,
-      "states": {
-        "TaskCRUD": "listing"
-      },
-      "emittedEvents": [],
-      "frames": {
-        "session": "$program",
-        "from": 1,
-        "to": 2,
-        "ops": [
-          [
-            "put",
-            "TaskCRUD",
-            {}
-          ]
-        ]
-      },
-      "clientEffectsByTrait": [
-        {
-          "traitName": "TaskCRUD",
-          "effect": [
-            "render-ui",
-            "main",
-            {
-              "actions": [
-                {
-                  "event": "CREATE",
-                  "label": "New Task"
-                }
-              ],
-              "title": "Tasks",
-              "type": "page-header"
-            }
-          ],
-          "event": "INIT",
-          "fromState": "listing"
-        },
-        {
-          "traitName": "TaskCRUD",
-          "effect": [
-            "render-ui",
-            "main",
-            {
-              "columns": [
-                {
-                  "key": "title",
-                  "label": "Title",
-                  "type": "string"
-                },
-                {
-                  "key": "completed",
-                  "label": "Completed",
-                  "type": "boolean"
-                },
-                {
-                  "key": "createdAt",
-                  "label": "Created",
-                  "type": "timestamp"
-                }
-              ],
-              "entity": {
-                "completed": false
-              },
-              "itemActions": [
-                {
-                  "event": "EDIT",
-                  "label": "Edit"
-                },
-                {
-                  "event": "DELETE",
-                  "label": "Delete"
-                }
-              ],
-              "type": "table-view"
-            }
-          ],
-          "event": "INIT",
-          "fromState": "listing"
-        }
-      ],
-      "transitions": [
-        {
-          "trait": "TaskCRUD",
-          "from": "listing",
-          "to": "listing",
-          "event": "INIT",
-          "owner": "session",
-          "crossing": false,
-          "firedArm": 0,
-          "effects": []
-        }
-      ]
+      "transitioned": false,
+      "states": {},
+      "emittedEvents": []
     },
     "serverLegs": [
       {
@@ -257,20 +68,12 @@
           "targetTrait": "TaskCRUD",
           "clientId": "golden-client",
           "sourceTrait": "TaskCRUD",
-          "traits": [
-            {
-              "trait": "TaskCRUD",
-              "from": "listing",
-              "event": "INIT"
-            }
-          ],
           "residence": "server",
           "framesProtocol": 2
         }
       }
     ],
     "mode": "persistedAwaited",
-    "snapshot": null,
     "alreadyDelivered": [
       [
         "TaskCRUD",
@@ -281,7 +84,7 @@
       {
         "trait": "TaskCRUD",
         "event": "INIT",
-        "from": "listing"
+        "from": ""
       }
     ],
     "statefulLeg": null
