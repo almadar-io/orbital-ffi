@@ -92,7 +92,7 @@
             "type": "string"
           },
           {
-            "default": 0.0,
+            "default": 0,
             "name": "score",
             "nullable": false,
             "type": "number"
@@ -197,7 +197,7 @@
                   [
                     "+",
                     "@entity.score",
-                    1.0
+                    1
                   ]
                 ]
               ],

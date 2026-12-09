@@ -54,7 +54,7 @@
             "type": "string"
           },
           {
-            "default": 0.0,
+            "default": 0,
             "name": "score",
             "type": "number"
           }
@@ -104,7 +104,7 @@
           "linkedEntityId": "ent_J0Q8MHVJ81S40Q6X896TY60RBB",
           "name": "Driver",
           "sourceDeclaration": {
-            "fingerprint": "d0b9b890e50cc43bbf5a031e1c70aa1824531781090ada6f954859acb7ffba1e",
+            "fingerprint": "edaf75bc13157046f49e045a7aa422b29fc8e1cb861635099a08aca1ebb3f88d",
             "traitId": "trt_2A9EQQSZPDZV6XZ8YMB2J76PVP"
           },
           "stateMachine": {
@@ -138,7 +138,7 @@
                     [
                       "+",
                       "@entity.score",
-                      1.0
+                      1
                     ]
                   ]
                 ],

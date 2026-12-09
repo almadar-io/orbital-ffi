@@ -268,7 +268,7 @@
           "linkedEntityId": "ent_70DG003H98RMM5P9ZQ8CB23T44",
           "name": "TaskCRUD",
           "sourceDeclaration": {
-            "fingerprint": "3d05f5bdc0803443bdc6ce9651ae95f68206001fd43a6d62ec44d90eecd32b72",
+            "fingerprint": "733c95086453d6e7427cfe222778468ad6e10ebf4d70822414d7fa45c1f795c6",
             "traitId": "trt_6QFSYRAAD256HE16VT9JJ8A9S5"
           },
           "stateMachine": {
@@ -316,6 +316,10 @@
                       }
                     ],
                     "type": "object"
+                  },
+                  {
+                    "name": "id",
+                    "type": "string"
                   }
                 ]
               },
@@ -473,6 +477,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -583,6 +588,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -646,6 +652,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -770,6 +777,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -833,6 +841,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -907,6 +916,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -970,6 +980,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -1033,6 +1044,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -1145,7 +1157,7 @@
           "linkedEntityId": "ent_PA223BZSQCWVPCXSRC1QMPDN0M",
           "name": "TaskCRUD",
           "sourceDeclaration": {
-            "fingerprint": "dc68b1146ba66a5c957165212f0dc57426cdad5023204aa7313f4d1c95c0bea5",
+            "fingerprint": "e59c0d016d6697c777af737caa52529719d18b5101630f37fb5a13bf14941962",
             "traitId": "trt_X6HAWR87KH3SRNND7Z9FA7EBD3"
           },
           "stateMachine": {
@@ -1193,6 +1205,10 @@
                       }
                     ],
                     "type": "object"
+                  },
+                  {
+                    "name": "id",
+                    "type": "string"
                   }
                 ]
               },
@@ -1350,6 +1366,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -1460,6 +1477,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -1523,6 +1541,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -1647,6 +1666,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -1710,6 +1730,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -1784,6 +1805,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -1847,6 +1869,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]
@@ -1910,6 +1933,7 @@
                           "label": "Delete"
                         }
                       ],
+                      "itemClickEvent": "EDIT",
                       "type": "table-view"
                     }
                   ]

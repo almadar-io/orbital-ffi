@@ -83,7 +83,7 @@
             {
               "label": "Score",
               "type": "stat-display",
-              "value": 0.0
+              "value": 0
             }
           ],
           "event": "INIT",
@@ -172,7 +172,7 @@
           "set",
           {
             "$shared::Arena": {
-              "score": 1.0
+              "score": 1
             }
           }
         ]
@@ -187,7 +187,7 @@
           {
             "label": "Score",
             "type": "stat-display",
-            "value": 1.0
+            "value": 1
           }
         ]
       }
@@ -224,7 +224,7 @@
             "set",
             {
               "$shared::Arena": {
-                "score": 2.0
+                "score": 2
               }
             }
           ]
@@ -239,7 +239,7 @@
             {
               "label": "Score",
               "type": "stat-display",
-              "value": 2.0
+              "value": 2
             }
           ]
         }

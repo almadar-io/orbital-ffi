@@ -120,7 +120,7 @@
               "type": "string"
             },
             {
-              "default": 0.0,
+              "default": 0,
               "name": "heard",
               "nullable": false,
               "type": "number"
@@ -140,19 +140,19 @@
             "type": "string"
           },
           {
-            "default": 0.0,
+            "default": 0,
             "name": "beats",
             "nullable": false,
             "type": "number"
           },
           {
-            "default": 0.0,
+            "default": 0,
             "name": "frames",
             "nullable": false,
             "type": "number"
           },
           {
-            "default": 0.0,
+            "default": 0,
             "name": "guarded",
             "nullable": false,
             "type": "number"
@@ -363,7 +363,7 @@
                   [
                     "+",
                     "@entity.beats",
-                    1.0
+                    1
                   ]
                 ],
                 [
@@ -394,7 +394,7 @@
                   [
                     "+",
                     "@entity.frames",
-                    1.0
+                    1
                   ]
                 ]
               ],
@@ -409,7 +409,7 @@
                   [
                     "+",
                     "@entity.guarded",
-                    1.0
+                    1
                   ]
                 ]
               ],
@@ -489,7 +489,7 @@
                     [
                       "+",
                       "@entity.heard",
-                      1.0
+                      1
                     ]
                   ]
                 ],

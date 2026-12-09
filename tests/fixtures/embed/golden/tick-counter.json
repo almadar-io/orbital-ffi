@@ -37,7 +37,7 @@
             {
               "label": "Beats",
               "type": "stat-display",
-              "value": 0.0
+              "value": 0
             }
           ],
           "event": "INIT",
@@ -130,7 +130,7 @@
             "set",
             {
               "Ticker": {
-                "frames": 1.0
+                "frames": 1
               }
             }
           ]
@@ -165,7 +165,7 @@
             "set",
             {
               "Ticker": {
-                "frames": 2.0
+                "frames": 2
               }
             }
           ]
@@ -202,7 +202,7 @@
         {
           "event": "BEAT",
           "payload": {
-            "beats": 1.0
+            "beats": 1
           },
           "source": {
             "orbital": "TickCounterOrbital",
@@ -222,7 +222,7 @@
             "set",
             {
               "Ticker": {
-                "beats": 1.0
+                "beats": 1
               }
             }
           ],
@@ -230,7 +230,7 @@
             "set",
             {
               "Listener": {
-                "heard": 1.0
+                "heard": 1
               }
             }
           ],
@@ -238,8 +238,8 @@
             "set",
             {
               "Ticker": {
-                "frames": 3.0,
-                "guarded": 1.0
+                "frames": 3,
+                "guarded": 1
               }
             }
           ]
@@ -254,7 +254,7 @@
             {
               "label": "Beats",
               "type": "stat-display",
-              "value": 1.0
+              "value": 1
             }
           ]
         }
@@ -284,7 +284,7 @@
                 "set",
                 {
                   "Listener": {
-                    "heard": 1.0
+                    "heard": 1
                   }
                 }
               ]
@@ -352,7 +352,7 @@
             "set",
             {
               "Ticker": {
-                "frames": 4.0
+                "frames": 4
               }
             }
           ]
@@ -390,7 +390,7 @@
             "set",
             {
               "Ticker": {
-                "frames": 5.0
+                "frames": 5
               }
             }
           ]
@@ -427,7 +427,7 @@
         {
           "event": "BEAT",
           "payload": {
-            "beats": 2.0
+            "beats": 2
           },
           "source": {
             "orbital": "TickCounterOrbital",
@@ -447,7 +447,7 @@
             "set",
             {
               "Ticker": {
-                "beats": 2.0
+                "beats": 2
               }
             }
           ],
@@ -455,7 +455,7 @@
             "set",
             {
               "Listener": {
-                "heard": 2.0
+                "heard": 2
               }
             }
           ],
@@ -463,8 +463,8 @@
             "set",
             {
               "Ticker": {
-                "frames": 6.0,
-                "guarded": 2.0
+                "frames": 6,
+                "guarded": 2
               }
             }
           ]
@@ -479,7 +479,7 @@
             {
               "label": "Beats",
               "type": "stat-display",
-              "value": 2.0
+              "value": 2
             }
           ]
         }
@@ -509,7 +509,7 @@
                 "set",
                 {
                   "Listener": {
-                    "heard": 2.0
+                    "heard": 2
                   }
                 }
               ]
@@ -564,7 +564,7 @@
       {
         "event": "BEAT",
         "payload": {
-          "beats": 3.0
+          "beats": 3
         },
         "source": {
           "orbital": "TickCounterOrbital",
@@ -584,7 +584,7 @@
           "set",
           {
             "Ticker": {
-              "beats": 3.0
+              "beats": 3
             }
           }
         ]
@@ -599,7 +599,7 @@
           {
             "label": "Beats",
             "type": "stat-display",
-            "value": 3.0
+            "value": 3
           }
         ]
       }
@@ -689,7 +689,7 @@
         {
           "event": "BEAT",
           "payload": {
-            "beats": 4.0
+            "beats": 4
           },
           "source": {
             "orbital": "TickCounterOrbital",
@@ -709,7 +709,7 @@
             "set",
             {
               "Ticker": {
-                "beats": 4.0
+                "beats": 4
               }
             }
           ],
@@ -717,7 +717,7 @@
             "set",
             {
               "Listener": {
-                "heard": 3.0
+                "heard": 3
               }
             }
           ],
@@ -725,7 +725,7 @@
             "set",
             {
               "Ticker": {
-                "frames": 7.0
+                "frames": 7
               }
             }
           ]
@@ -740,7 +740,7 @@
             {
               "label": "Beats",
               "type": "stat-display",
-              "value": 4.0
+              "value": 4
             }
           ]
         }
@@ -770,7 +770,7 @@
                 "set",
                 {
                   "Listener": {
-                    "heard": 3.0
+                    "heard": 3
                   }
                 }
               ]
@@ -837,7 +837,7 @@
             {
               "label": "Beats",
               "type": "stat-display",
-              "value": 4.0
+              "value": 4
             }
           ],
           "event": "RESUME",
@@ -888,7 +888,7 @@
         {
           "event": "BEAT",
           "payload": {
-            "beats": 5.0
+            "beats": 5
           },
           "source": {
             "orbital": "TickCounterOrbital",
@@ -908,7 +908,7 @@
             "set",
             {
               "Ticker": {
-                "beats": 5.0
+                "beats": 5
               }
             }
           ],
@@ -916,7 +916,7 @@
             "set",
             {
               "Listener": {
-                "heard": 4.0
+                "heard": 4
               }
             }
           ],
@@ -924,8 +924,8 @@
             "set",
             {
               "Ticker": {
-                "frames": 8.0,
-                "guarded": 3.0
+                "frames": 8,
+                "guarded": 3
               }
             }
           ]
@@ -940,7 +940,7 @@
             {
               "label": "Beats",
               "type": "stat-display",
-              "value": 5.0
+              "value": 5
             }
           ]
         }
@@ -970,7 +970,7 @@
                 "set",
                 {
                   "Listener": {
-                    "heard": 4.0
+                    "heard": 4
                   }
                 }
               ]
