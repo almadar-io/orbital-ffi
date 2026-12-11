@@ -675,6 +675,20 @@ pub(crate) mod tests {
         }
     }
 
+    /// EXEC-IDENTITY-4: a phone reports a finished host ask with the port's own `hostAsked` message, and the port answers it done.
+    #[test]
+    fn a_host_reports_a_finished_host_ask_through_post() {
+        unsafe {
+            let handle = init_handle();
+            let input = post(handle, serde_json::json!({ "kind": "hostAsked", "op": "auth/sign-out", "succeeded": true }));
+            assert!(input >= 0, "the port reads a hostAsked message");
+            orbital_kernel_run(handle, 0);
+            let outs = take(handle);
+            assert!(outs.iter().any(|out| out["kind"] == "done" && out["input"] == input), "{outs:?}");
+            orbital_kernel_destroy(handle);
+        }
+    }
+
     #[test]
     fn control_a_message_the_port_cannot_read_is_refused_with_its_reason() {
         unsafe {
