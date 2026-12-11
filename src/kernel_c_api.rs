@@ -515,6 +515,29 @@ pub unsafe extern "C" fn orbital_kernel_set_theme_mode(
     }
 }
 
+/// Report whether `trait_name`'s rendered output is on screen (`EmbeddedKernel::set_trait_on_screen`): a `[visible]`
+/// tick of a trait reported off screen is skipped. A null or non-UTF-8 `trait_name` sets `last_error` and is a no-op.
+///
+/// # Safety
+/// `handle` must be valid; `trait_name` must be a valid C string.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_set_trait_on_screen(
+    handle: *mut OrbitalKernelHandle,
+    trait_name: *const c_char,
+    on_screen: bool,
+) {
+    if handle.is_null() {
+        return;
+    }
+    let handle_ref = &*handle;
+    let result = catch_unwind(AssertUnwindSafe(|| read_str(trait_name).ok_or("trait is null/invalid utf-8")));
+    match result {
+        Ok(Ok(trait_name)) => handle_ref.embedded().set_trait_on_screen(trait_name, on_screen),
+        Ok(Err(e)) => set_error(handle_ref, e),
+        Err(_) => set_error(handle_ref, "panic during set_trait_on_screen"),
+    }
+}
+
 /// The handle's last recorded error message (`""` if none since the last
 /// call that succeeded and cleared nothing — errors accumulate until the
 /// next failing call overwrites them; callers read this right after a
@@ -571,6 +594,7 @@ pub const KERNEL_C_SYMBOLS: &[&str] = &[
     "orbital_kernel_snapshot",
     "orbital_kernel_resolve_rows",
     "orbital_kernel_set_theme_mode",
+    "orbital_kernel_set_trait_on_screen",
     "orbital_kernel_last_error",
     "orbital_kernel_free_string",
 ];
@@ -912,6 +936,23 @@ pub(crate) mod tests {
             let err = orbital_kernel_last_error(handle);
             let err_s = CStr::from_ptr(err).to_str().unwrap().to_string();
             assert!(err_s.contains("unknown theme mode"), "got {err_s}");
+            orbital_kernel_free_string(err);
+            orbital_kernel_destroy(handle);
+        }
+    }
+
+    #[test]
+    fn set_trait_on_screen_takes_a_trait_and_refuses_a_null_one() {
+        unsafe {
+            let handle = init_handle();
+            assert!(!handle.is_null());
+            let name = cstr("Anything");
+            orbital_kernel_set_trait_on_screen(handle, name.as_ptr(), false);
+            orbital_kernel_set_trait_on_screen(handle, name.as_ptr(), true);
+            orbital_kernel_set_trait_on_screen(handle, std::ptr::null(), false);
+            let err = orbital_kernel_last_error(handle);
+            let err_s = CStr::from_ptr(err).to_str().unwrap().to_string();
+            assert!(err_s.contains("trait is null"), "got {err_s}");
             orbital_kernel_free_string(err);
             orbital_kernel_destroy(handle);
         }

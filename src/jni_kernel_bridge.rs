@@ -19,11 +19,11 @@ use crate::kernel_c_api::{
     record_bridge_panic, orbital_kernel_destroy, orbital_kernel_frames_since, orbital_kernel_free_string,
     orbital_kernel_get_state, orbital_kernel_init, orbital_kernel_init_error,
     orbital_kernel_last_error, orbital_kernel_outstanding_strings, orbital_kernel_post,
-    orbital_kernel_resolve_rows, orbital_kernel_run, orbital_kernel_set_theme_mode,
+    orbital_kernel_resolve_rows, orbital_kernel_run, orbital_kernel_set_theme_mode, orbital_kernel_set_trait_on_screen,
     orbital_kernel_host_ask_route, orbital_kernel_snapshot, orbital_kernel_take, orbital_language_install, OrbitalKernelHandle,
 };
 use jni::objects::{JClass, JString};
-use jni::sys::{jlong, jstring};
+use jni::sys::{jboolean, jlong, jstring};
 use jni::JNIEnv;
 
 /// The exported `Java_generated_patterns_core_OrbitalKernelBridge_*` symbols this module
@@ -51,6 +51,7 @@ pub const KERNEL_JNI_SYMBOLS: &[&str] = &[
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeSnapshot",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeResolveRows",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeSetThemeMode",
+    "Java_generated_patterns_core_OrbitalKernelBridge_nativeSetTraitOnScreen",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeLastError",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeOutstandingStrings",
 ];
@@ -281,6 +282,25 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeSe
     let outcome = catch_panic(|| {
         let mode = required_cstring(&mut env, &mode)?;
         unsafe { orbital_kernel_set_theme_mode(handle_of(handle), mode.as_ptr()) };
+        Some(())
+    });
+    settle(handle, outcome, ());
+}
+
+/// JNI entry: `OrbitalKernelBridge.nativeSetTraitOnScreen(handle, trait, onScreen)`.
+#[no_mangle]
+pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeSetTraitOnScreen<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    trait_name: JString<'local>,
+    on_screen: jboolean,
+) {
+    let outcome = catch_panic(|| {
+        let trait_name = required_cstring(&mut env, &trait_name)?;
+        unsafe { orbital_kernel_set_trait_on_screen(handle_of(handle), trait_name.as_ptr(), on_screen != 0) };
         Some(())
     });
     settle(handle, outcome, ());
