@@ -144,3 +144,55 @@ fn a_refused_init_leaves_its_reason_and_a_bad_language_bundle_is_reported() {
         orbital_kernel_free_string(refused);
     }
 }
+
+fn held_text(raw: *mut std::os::raw::c_char) -> String {
+    assert!(!raw.is_null());
+    let text = unsafe { CStr::from_ptr(raw).to_str().unwrap().to_string() };
+    unsafe { orbital_kernel_free_string(raw) };
+    text
+}
+
+fn named(name: &str) -> CString {
+    let mut program: Value = serde_json::from_str(schema().to_str().unwrap()).unwrap();
+    program["name"] = json!(name);
+    c(&program.to_string())
+}
+
+#[test]
+fn a_second_open_with_the_same_digest_boots_without_the_program() {
+    unsafe {
+        let program = named("ffi-held-twice");
+        let digest = c(&held_text(orbital_program_digest(program.as_ptr())));
+        assert_eq!(orbital_program_held(digest.as_ptr()), 0, "nothing opened yet: the program goes whole");
+        let first = orbital_kernel_init(program.as_ptr(), c("a").as_ptr());
+        assert!(!first.is_null());
+        assert_eq!(orbital_program_held(digest.as_ptr()), 1);
+        let second = orbital_kernel_init_held(digest.as_ptr(), c("b").as_ptr());
+        assert!(!second.is_null(), "the hash boots the held program");
+    }
+}
+
+#[test]
+fn a_digest_the_library_does_not_hold_is_refused_and_the_whole_retry_boots() {
+    unsafe {
+        let program = named("ffi-never-opened");
+        let digest = c(&held_text(orbital_program_digest(program.as_ptr())));
+        assert!(orbital_kernel_init_held(digest.as_ptr(), c("a").as_ptr()).is_null());
+        let reason = held_text(orbital_kernel_init_error());
+        assert!(reason.starts_with("program-not-held"), "{reason}");
+        assert!(!orbital_kernel_init(program.as_ptr(), c("a").as_ptr()).is_null());
+        assert!(!orbital_kernel_init_held(digest.as_ptr(), c("b").as_ptr()).is_null());
+    }
+}
+
+#[test]
+fn control_a_changed_program_has_another_digest_and_is_not_held() {
+    unsafe {
+        let (a, b) = (named("ffi-changed-a"), named("ffi-changed-b"));
+        let digest_a = held_text(orbital_program_digest(a.as_ptr()));
+        let digest_b = c(&held_text(orbital_program_digest(b.as_ptr())));
+        assert_ne!(digest_a, digest_b.to_str().unwrap());
+        assert!(!orbital_kernel_init(a.as_ptr(), c("a").as_ptr()).is_null());
+        assert_eq!(orbital_program_held(digest_b.as_ptr()), 0, "the changed program goes whole");
+    }
+}

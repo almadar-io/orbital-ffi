@@ -12,7 +12,9 @@
 
 use orbital_core::client::{ClientIn, ClientPort};
 use orbital_core::embed::{parse_theme_mode, EmbeddedKernel};
+use orbital_core::program_ref::{HeldPrograms, ProgramDigest, ProgramRef};
 use orbital_core::OrbitalSchema;
+use std::sync::Arc;
 use parking_lot::Mutex;
 use serde::Serialize;
 use std::ffi::{c_char, CStr, CString};
@@ -22,6 +24,77 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 /// Strings `to_c_string` handed to a host and `orbital_kernel_free_string` has not yet taken back.
 static OUTSTANDING_STRINGS: AtomicI64 = AtomicI64::new(0);
+/// The programs this library holds, by content hash: one table for every kernel opened in it.
+fn held_programs() -> &'static HeldPrograms {
+    static HELD: std::sync::OnceLock<HeldPrograms> = std::sync::OnceLock::new();
+    HELD.get_or_init(HeldPrograms::default)
+}
+
+/// The content hash of a resolved program (hex), to open it by hash once `orbital_program_held` answers 1; null with the
+/// reason in `orbital_kernel_init_error` when the program does not parse. Free with `orbital_kernel_free_string`.
+///
+/// # Safety
+/// `resolved_schema_json` must be a valid null-terminated UTF-8 C string, or null.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_program_digest(resolved_schema_json: *const c_char) -> *mut c_char {
+    let Some(text) = read_str(resolved_schema_json) else {
+        *INIT_ERROR.lock() = "resolved_schema_json is null/invalid utf-8".to_string();
+        return ptr::null_mut();
+    };
+    let digest = orbital_core::json_value::program_from_json(text.as_bytes())
+        .map_err(|e| format!("parse resolved schema: {e}"))
+        .and_then(|schema| ProgramDigest::of(&schema).map_err(|e| e.to_string()));
+    match digest {
+        Ok(digest) => to_c_string(digest.to_hex()),
+        Err(reason) => {
+            *INIT_ERROR.lock() = reason;
+            ptr::null_mut()
+        }
+    }
+}
+
+/// 1 when this library holds the program with this hash (an earlier `orbital_kernel_init` opened it whole), else 0.
+///
+/// # Safety
+/// `digest` must be a valid null-terminated UTF-8 C string, or null.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_program_held(digest: *const c_char) -> i32 {
+    let held = read_str(digest).and_then(ProgramDigest::from_hex).is_some_and(|d| held_programs().get(&d).is_some());
+    i32::from(held)
+}
+
+/// `orbital_kernel_init` for a program this library holds, named by its hash. A hash it does not hold returns null with
+/// `program-not-held` in `orbital_kernel_init_error`: the host opens again with `orbital_kernel_init` and the whole program.
+///
+/// # Safety
+/// Both arguments must be valid null-terminated UTF-8 C strings, or null.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_init_held(digest: *const c_char, client_id: *const c_char) -> *mut OrbitalKernelHandle {
+    crate::platform_log::install();
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<OrbitalKernelHandle, InitError> {
+        let digest = read_str(digest).ok_or(InitError::Argument("digest is null/invalid utf-8".to_string()))?;
+        let client_id = read_str(client_id).ok_or(InitError::Argument("client_id is null/invalid utf-8".to_string()))?;
+        let digest = ProgramDigest::from_hex(digest).ok_or_else(|| InitError::Argument(format!("program-digest: `{digest}` is not a program hash")))?;
+        let schema = ProgramRef::Held(digest).resolve(held_programs()).map_err(|e| InitError::Argument(e.to_string()))?;
+        let port = ClientPort::new((*schema).clone(), client_id)?;
+        Ok(OrbitalKernelHandle { port, last_error: Mutex::new(String::new()) })
+    }));
+    match result {
+        Ok(Ok(handle)) => {
+            INIT_ERROR.lock().clear();
+            Box::into_raw(Box::new(handle))
+        }
+        Ok(Err(error)) => {
+            *INIT_ERROR.lock() = error.to_string();
+            ptr::null_mut()
+        }
+        Err(_) => {
+            *INIT_ERROR.lock() = "orbital_kernel_init_held panicked".to_string();
+            ptr::null_mut()
+        }
+    }
+}
+
 /// Why the last `orbital_kernel_init` returned null: there is no handle to carry a `last_error`.
 static INIT_ERROR: Mutex<String> = Mutex::new(String::new());
 
@@ -133,8 +206,10 @@ pub unsafe extern "C" fn orbital_kernel_init(
             ))?;
             let schema: OrbitalSchema = orbital_core::json_value::program_from_json(schema_json.as_bytes())
                 .map_err(|e| InitError::Argument(format!("parse resolved schema: {e}")))?;
+            let schema = Arc::new(schema);
+            held_programs().hold(Arc::clone(&schema)).map_err(|e| InitError::Argument(e.to_string()))?;
 
-            let port = ClientPort::new(schema, client_id)?;
+            let port = ClientPort::new((*schema).clone(), client_id)?;
 
             Ok(OrbitalKernelHandle {
                 port,
