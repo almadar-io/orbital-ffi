@@ -12,7 +12,7 @@
 
 use orbital_core::client::{ClientIn, ClientPort};
 use orbital_core::embed::{parse_theme_mode, EmbeddedKernel};
-use orbital_core::program_ref::{HeldPrograms, ProgramDigest, ProgramRef};
+use orbital_core::program_ref::{held_programs, ProgramDigest, ProgramRef};
 use orbital_core::OrbitalSchema;
 use std::sync::Arc;
 use parking_lot::Mutex;
@@ -24,12 +24,6 @@ use std::sync::atomic::{AtomicI64, Ordering};
 
 /// Strings `to_c_string` handed to a host and `orbital_kernel_free_string` has not yet taken back.
 static OUTSTANDING_STRINGS: AtomicI64 = AtomicI64::new(0);
-/// The programs this library holds, by content hash: one table for every kernel opened in it.
-fn held_programs() -> &'static HeldPrograms {
-    static HELD: std::sync::OnceLock<HeldPrograms> = std::sync::OnceLock::new();
-    HELD.get_or_init(HeldPrograms::default)
-}
-
 /// The content hash of a resolved program (hex), to open it by hash once `orbital_program_held` answers 1; null with the
 /// reason in `orbital_kernel_init_error` when the program does not parse. Free with `orbital_kernel_free_string`.
 ///
