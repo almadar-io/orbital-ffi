@@ -4,6 +4,7 @@
 //! trace differs by design and `bench-report` shows it as a parity failure.
 //! `ALMADAR_PARITY_FIXTURES` = the fixtures folder, `ALMADAR_PARITY_REFERENCE` = R0's bench result;
 //! run with `-- --ignored`.
+#![allow(clippy::disallowed_methods)] // these tests write the host's inputs, not the kernel's answers
 
 #[allow(dead_code)]
 #[path = "../benches/c_abi_fixtures/c_abi_session.rs"]

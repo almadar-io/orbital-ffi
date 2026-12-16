@@ -1,0 +1,4 @@
+disallowed-methods = [
+    { path = "serde_json::to_string", reason = "one door to the native host (P-086): kernel_c_api::to_json writes every answer the bridges read" },
+    { path = "serde_json::to_vec", reason = "one door to the native host (P-086): write through kernel_c_api::to_json" },
+]

@@ -147,6 +147,7 @@ fn json_error(handle: &OrbitalKernelHandle, msg: impl Into<String>) -> *mut c_ch
     to_c_string(serde_json::json!({ "error": msg }).to_string())
 }
 
+#[allow(clippy::disallowed_methods)] // the one door (P-086)
 fn to_json<T: Serialize>(handle: &OrbitalKernelHandle, value: &T) -> *mut c_char {
     match serde_json::to_string(value) {
         Ok(s) => to_c_string(s),
