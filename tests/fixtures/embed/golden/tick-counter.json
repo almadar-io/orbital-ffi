@@ -210,7 +210,8 @@
             "trait": "Ticker",
             "traitId": "trt_01M4FRNC8V2N1A7W8BHTZAP1BJ",
             "tick": "beat"
-          }
+          },
+          "external": true
         }
       ],
       "frames": {
@@ -435,7 +436,8 @@
             "trait": "Ticker",
             "traitId": "trt_01M4FRNC8V2N1A7W8BHTZAP1BJ",
             "tick": "beat"
-          }
+          },
+          "external": true
         }
       ],
       "frames": {
@@ -572,7 +574,8 @@
           "trait": "Ticker",
           "traitId": "trt_01M4FRNC8V2N1A7W8BHTZAP1BJ",
           "tick": "beat"
-        }
+        },
+        "external": true
       }
     ],
     "frames": {
@@ -634,6 +637,12 @@
         "Ticker": "stopped"
       },
       "emittedEvents": [],
+      "frames": {
+        "session": "$program",
+        "from": 13,
+        "to": 13,
+        "ops": []
+      },
       "clientEffectsByTrait": [
         {
           "traitName": "Ticker",
@@ -697,7 +706,8 @@
             "trait": "Ticker",
             "traitId": "trt_01M4FRNC8V2N1A7W8BHTZAP1BJ",
             "tick": "beat"
-          }
+          },
+          "external": true
         }
       ],
       "frames": {
@@ -828,6 +838,12 @@
         "Ticker": "running"
       },
       "emittedEvents": [],
+      "frames": {
+        "session": "$program",
+        "from": 16,
+        "to": 16,
+        "ops": []
+      },
       "clientEffectsByTrait": [
         {
           "traitName": "Ticker",
@@ -896,7 +912,8 @@
             "trait": "Ticker",
             "traitId": "trt_01M4FRNC8V2N1A7W8BHTZAP1BJ",
             "tick": "beat"
-          }
+          },
+          "external": true
         }
       ],
       "frames": {

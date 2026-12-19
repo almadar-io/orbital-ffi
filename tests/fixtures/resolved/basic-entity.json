@@ -105,6 +105,8 @@
     {
       "entity": {
         "collection": "tasks",
+        "create_policy": "everyone",
+        "delete_policy": "everyone",
         "fields": [
           {
             "name": "id",
@@ -133,7 +135,10 @@
           }
         ],
         "id": "ent_70DG003H98RMM5P9ZQ8CB23T44",
-        "name": "Task"
+        "name": "Task",
+        "persistence": "persistent",
+        "read_policy": "everyone",
+        "update_policy": "everyone"
       },
       "id": "orb_QQYV5KH77QKKVKNCCMB74KT95R",
       "name": "Task Management",
@@ -181,7 +186,7 @@
           "linkedEntityId": "ent_70DG003H98RMM5P9ZQ8CB23T44",
           "name": "TaskCRUD",
           "sourceDeclaration": {
-            "fingerprint": "733c95086453d6e7427cfe222778468ad6e10ebf4d70822414d7fa45c1f795c6",
+            "fingerprint": "26189ff04bcdd1b0a30ba32ba29eba7a6998180d8450b7da7c7fd4de9c3aa145",
             "traitId": "trt_6QFSYRAAD256HE16VT9JJ8A9S5"
           },
           "stateMachine": {
@@ -344,7 +349,8 @@
                     {
                       "emit": {
                         "failure": "LOAD_FAILED"
-                      }
+                      },
+                      "limit": 100
                     }
                   ],
                   [
@@ -455,7 +461,8 @@
                     {
                       "emit": {
                         "failure": "LOAD_FAILED"
-                      }
+                      },
+                      "limit": 100
                     }
                   ],
                   [
@@ -519,7 +526,8 @@
                     {
                       "emit": {
                         "failure": "LOAD_FAILED"
-                      }
+                      },
+                      "limit": 100
                     }
                   ],
                   [
@@ -644,7 +652,8 @@
                     {
                       "emit": {
                         "failure": "LOAD_FAILED"
-                      }
+                      },
+                      "limit": 100
                     }
                   ],
                   [
@@ -708,7 +717,8 @@
                     {
                       "emit": {
                         "failure": "LOAD_FAILED"
-                      }
+                      },
+                      "limit": 100
                     }
                   ],
                   [
@@ -783,7 +793,8 @@
                     {
                       "emit": {
                         "failure": "LOAD_FAILED"
-                      }
+                      },
+                      "limit": 100
                     }
                   ],
                   [
@@ -847,7 +858,8 @@
                     {
                       "emit": {
                         "failure": "LOAD_FAILED"
-                      }
+                      },
+                      "limit": 100
                     }
                   ],
                   [
@@ -911,7 +923,8 @@
                     {
                       "emit": {
                         "failure": "LOAD_FAILED"
-                      }
+                      },
+                      "limit": 100
                     }
                   ],
                   [
@@ -1138,19 +1151,30 @@
           "family": "lucide",
           "strokeWidth": "1.5"
         },
+        "interaction": {
+          "activeScale": "0.99",
+          "activeTranslateY": "0",
+          "focusRingColor": "#18181b",
+          "focusRingOffset": "2px",
+          "focusRingWidth": "2px",
+          "hoverScale": "1.01",
+          "hoverTranslateX": "0",
+          "hoverTranslateY": "-1px",
+          "iconColor": "currentColor"
+        },
         "motion": {
           "durations": {
             "dramatic": "600ms",
-            "fast": "var(--transition-fast)",
+            "fast": "150ms",
             "instant": "0ms",
-            "normal": "var(--transition-normal)",
-            "slow": "var(--transition-slow)"
+            "normal": "240ms",
+            "slow": "400ms"
           },
           "easings": {
             "emphasized": "cubic-bezier(0.2, 0, 0, 1)",
             "linear": "linear",
             "spring": "cubic-bezier(0.34, 1.56, 0.64, 1)",
-            "standard": "var(--transition-timing)"
+            "standard": "cubic-bezier(0.4, 0, 0.2, 1)"
           },
           "shapes": {
             "modalEnter": "none",
@@ -1289,28 +1313,15 @@
           }
         },
         "typography": {
-          "active-scale": "0.99",
-          "active-translate-y": "0",
           "border-width": "1px",
           "border-width-thick": "1px",
           "border-width-thin": "1px",
-          "focus-ring-color": "#18181b",
-          "focus-ring-offset": "2px",
-          "focus-ring-width": "2px",
           "font-family": "\"Plus Jakarta Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
           "font-weight-bold": "600",
           "font-weight-medium": "500",
           "font-weight-normal": "400",
-          "hover-scale": "1.01",
-          "hover-translate-x": "0",
-          "hover-translate-y": "-1px",
-          "icon-color": "currentColor",
           "letter-spacing": "-0.005em",
-          "line-height": "1.75",
-          "transition-fast": "150ms",
-          "transition-normal": "240ms",
-          "transition-slow": "400ms",
-          "transition-timing": "cubic-bezier(0.4, 0, 0.2, 1)"
+          "line-height": "1.75"
         }
       },
       "variants": {
@@ -1360,29 +1371,27 @@
             "warning": "#fbbf24",
             "warning-foreground": "#000000"
           },
+          "interaction": {
+            "activeScale": "0.99",
+            "activeTranslateY": "0",
+            "focusRingColor": "#fafafa",
+            "focusRingOffset": "2px",
+            "focusRingWidth": "2px",
+            "hoverScale": "1.01",
+            "hoverTranslateX": "0",
+            "hoverTranslateY": "-1px",
+            "iconColor": "currentColor"
+          },
           "typography": {
-            "active-scale": "0.99",
-            "active-translate-y": "0",
             "border-width": "1px",
             "border-width-thick": "1px",
             "border-width-thin": "1px",
-            "focus-ring-color": "#fafafa",
-            "focus-ring-offset": "2px",
-            "focus-ring-width": "2px",
             "font-family": "\"Plus Jakarta Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
             "font-weight-bold": "600",
             "font-weight-medium": "500",
             "font-weight-normal": "400",
-            "hover-scale": "1.01",
-            "hover-translate-x": "0",
-            "hover-translate-y": "-1px",
-            "icon-color": "currentColor",
             "letter-spacing": "-0.005em",
-            "line-height": "1.75",
-            "transition-fast": "150ms",
-            "transition-normal": "240ms",
-            "transition-slow": "400ms",
-            "transition-timing": "cubic-bezier(0.4, 0, 0.2, 1)"
+            "line-height": "1.75"
           }
         }
       }

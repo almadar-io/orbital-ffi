@@ -28,7 +28,7 @@ impl Kernel {
         let schema = CString::new(schema_json).unwrap();
         let client = CString::new("test-client").unwrap();
         let handle = unsafe { orbital_kernel_init(schema.as_ptr(), client.as_ptr()) };
-        assert!(!handle.is_null(), "kernel init");
+        assert!(!handle.is_null(), "kernel init: {}", unsafe { CStr::from_ptr(crate::kernel_c_api::orbital_kernel_init_error()) }.to_string_lossy());
         let kernel = Self { handle, now_ms: Cell::new(0) };
         kernel.send(serde_json::json!({ "kind": "registered", "answer": { "kind": "answered", "status": 404, "body": "" } }));
         kernel
@@ -511,7 +511,7 @@ fn visible_schema() -> String {
         serde_json::json!({
             "name": name, "linkedEntity": "E", "dispatch": "client",
             "stateMachine": { "states": [{ "name": "on", "isInitial": true }], "transitions": [] },
-            "ticks": [{ "name": "beat", "interval": 0, "whileVisible": visible, "effects": [["set", "@entity.n", ["+", "@entity.n", 1]]] }]
+            "ticks": [{ "name": "beat", "interval": "frame", "whileVisible": visible, "effects": [["set", "@entity.n", ["+", "@entity.n", 1]]] }]
         })
     };
     serde_json::json!({

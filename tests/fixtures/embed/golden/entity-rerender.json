@@ -74,6 +74,12 @@
         "ScoreBoard": "showing"
       },
       "emittedEvents": [],
+      "frames": {
+        "session": "$program",
+        "from": 1,
+        "to": 1,
+        "ops": []
+      },
       "clientEffectsByTrait": [
         {
           "traitName": "ScoreBoard",
@@ -122,6 +128,12 @@
         "Caption": "showing"
       },
       "emittedEvents": [],
+      "frames": {
+        "session": "$program",
+        "from": 1,
+        "to": 1,
+        "ops": []
+      },
       "clientEffectsByTrait": [
         {
           "traitName": "Caption",
