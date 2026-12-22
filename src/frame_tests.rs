@@ -531,7 +531,7 @@ fn fired_traits(frame: &Value) -> Vec<String> {
 }
 
 fn on_screen(kernel: &Kernel, trait_name: &str, value: bool) {
-    kernel.send(serde_json::json!({ "kind": "onScreen", "trait": trait_name, "onScreen": value }));
+    kernel.send(serde_json::json!({ "kind": "shown", "trait": trait_name, "output": if value { "onScreen" } else { "offScreen" } }));
 }
 
 #[test]
