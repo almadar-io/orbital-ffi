@@ -169,50 +169,6 @@
     "awaiting": [],
     "statefulLeg": null
   },
-  {
-    "success": true,
-    "transitioned": true,
-    "states": {
-      "Mover": "running"
-    },
-    "emittedEvents": [],
-    "frames": {
-      "session": "$program",
-      "from": 1,
-      "to": 2,
-      "ops": [
-        [
-          "set",
-          {
-            "$shared::Arena": {
-              "score": 1
-            }
-          }
-        ]
-      ]
-    },
-    "clientEffectsByTrait": [
-      {
-        "traitName": "ScoreBoard",
-        "effect": [
-          "render-ui",
-          "hud",
-          {
-            "label": "Score",
-            "type": "stat-display",
-            "value": 1
-          }
-        ]
-      }
-    ],
-    "effectResults": [
-      {
-        "effect": "set",
-        "action": "@entity.score",
-        "success": true
-      }
-    ]
-  },
   null,
   {
     "fired": {
@@ -230,14 +186,14 @@
       "emittedEvents": [],
       "frames": {
         "session": "$program",
-        "from": 2,
-        "to": 3,
+        "from": 1,
+        "to": 2,
         "ops": [
           [
             "set",
             {
               "$shared::Arena": {
-                "score": 2
+                "score": 1
               }
             }
           ]
@@ -252,7 +208,7 @@
             {
               "label": "Score",
               "type": "stat-display",
-              "value": 2
+              "value": 1
             }
           ]
         }

@@ -557,73 +557,6 @@
     "droppedServerEffects": 0,
     "errors": []
   },
-  {
-    "success": true,
-    "transitioned": true,
-    "states": {
-      "Ticker": "running"
-    },
-    "emittedEvents": [
-      {
-        "event": "BEAT",
-        "payload": {
-          "beats": 3
-        },
-        "source": {
-          "orbital": "TickCounterOrbital",
-          "orbitalId": "orb_01M4FRNC8VGQCGFY0D9BZQB2Q0",
-          "trait": "Ticker",
-          "traitId": "trt_01M4FRNC8V2N1A7W8BHTZAP1BJ",
-          "tick": "beat"
-        },
-        "external": true
-      }
-    ],
-    "frames": {
-      "session": "$program",
-      "from": 12,
-      "to": 13,
-      "ops": [
-        [
-          "set",
-          {
-            "Ticker": {
-              "beats": 3
-            }
-          }
-        ]
-      ]
-    },
-    "clientEffectsByTrait": [
-      {
-        "traitName": "Ticker",
-        "effect": [
-          "render-ui",
-          "main",
-          {
-            "label": "Beats",
-            "type": "stat-display",
-            "value": 3
-          }
-        ]
-      }
-    ],
-    "effectResults": [
-      {
-        "effect": "set",
-        "action": "@entity.beats",
-        "success": true
-      },
-      {
-        "effect": "emit",
-        "success": true,
-        "target": "BEAT"
-      }
-    ]
-  },
-  {
-    "error": "tick 'noSuchTick' not found on 'Ticker'"
-  },
   "idle",
   {
     "orbital": "TickCounterOrbital",
@@ -640,8 +573,8 @@
       "emittedEvents": [],
       "frames": {
         "session": "$program",
-        "from": 13,
-        "to": 13,
+        "from": 12,
+        "to": 12,
         "ops": []
       },
       "clientEffectsByTrait": [
@@ -699,7 +632,7 @@
         {
           "event": "BEAT",
           "payload": {
-            "beats": 4
+            "beats": 3
           },
           "source": {
             "orbital": "TickCounterOrbital",
@@ -713,14 +646,14 @@
       ],
       "frames": {
         "session": "$program",
-        "from": 13,
-        "to": 16,
+        "from": 12,
+        "to": 15,
         "ops": [
           [
             "set",
             {
               "Ticker": {
-                "beats": 4
+                "beats": 3
               }
             }
           ],
@@ -751,7 +684,7 @@
             {
               "label": "Beats",
               "type": "stat-display",
-              "value": 4
+              "value": 3
             }
           ]
         }
@@ -774,8 +707,8 @@
           "emittedEvents": [],
           "frames": {
             "session": "$program",
-            "from": 14,
-            "to": 15,
+            "from": 13,
+            "to": 14,
             "ops": [
               [
                 "set",
@@ -841,8 +774,8 @@
       "emittedEvents": [],
       "frames": {
         "session": "$program",
-        "from": 16,
-        "to": 16,
+        "from": 15,
+        "to": 15,
         "ops": []
       },
       "clientEffectsByTrait": [
@@ -854,7 +787,7 @@
             {
               "label": "Beats",
               "type": "stat-display",
-              "value": 4
+              "value": 3
             }
           ],
           "event": "RESUME",
@@ -905,7 +838,7 @@
         {
           "event": "BEAT",
           "payload": {
-            "beats": 5
+            "beats": 4
           },
           "source": {
             "orbital": "TickCounterOrbital",
@@ -919,14 +852,14 @@
       ],
       "frames": {
         "session": "$program",
-        "from": 16,
-        "to": 19,
+        "from": 15,
+        "to": 18,
         "ops": [
           [
             "set",
             {
               "Ticker": {
-                "beats": 5
+                "beats": 4
               }
             }
           ],
@@ -958,7 +891,7 @@
             {
               "label": "Beats",
               "type": "stat-display",
-              "value": 5
+              "value": 4
             }
           ]
         }
@@ -981,8 +914,8 @@
           "emittedEvents": [],
           "frames": {
             "session": "$program",
-            "from": 17,
-            "to": 18,
+            "from": 16,
+            "to": 17,
             "ops": [
               [
                 "set",
