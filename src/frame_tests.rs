@@ -78,6 +78,11 @@ impl Kernel {
         outs.iter().filter(|o| o["kind"] == "post").cloned().collect()
     }
 
+    /// The page's mount: a trait no page holds never ticks (EXEC-TICK-6).
+    fn enter(&self, traits: &[&str]) {
+        self.send(serde_json::json!({ "kind": "enter", "mountKey": "page", "traits": traits }));
+    }
+
     fn dispatch(&self, trait_name: &str, event: &str) -> Value {
         let (input, outs) = self.send(serde_json::json!({ "kind": "dispatch", "trait": trait_name, "event": event }));
         Self::responses_of(input, &outs).and_then(|r| r.into_iter().next()).unwrap_or(Value::Null)
@@ -115,6 +120,7 @@ fn field(frame: &Value, trait_name: &str, name: &str) -> f64 {
 
 fn booted() -> Kernel {
     let kernel = Kernel::new(&fixture("tick-counter"));
+    kernel.enter(&["Ticker", "Listener"]);
     kernel.dispatch("Ticker", "INIT");
     kernel.dispatch("Listener", "INIT");
     kernel
@@ -339,6 +345,7 @@ fn persisting_listener_schema() -> String {
 #[test]
 fn a_listeners_server_work_rides_a_tick_stamped_leg_and_the_ticks_own_is_dropped() {
     let kernel = Kernel::new(&persisting_listener_schema());
+    kernel.enter(&["Ticker", "Persistor"]);
     kernel.dispatch("Ticker", "INIT");
     kernel.frame(0);
     let frame = kernel.frame(100);
@@ -382,6 +389,7 @@ fn painted_by(frame: &Value, trait_name: &str) -> Vec<f64> {
 #[test]
 fn a_frame_whose_tick_writes_a_shared_entity_repaints_the_bound_sibling_and_not_the_other() {
     let kernel = Kernel::new(&fixture("entity-rerender"));
+    kernel.enter(&["Mover", "ScoreBoard", "Caption"]);
     for t in ["Mover", "ScoreBoard", "Caption"] {
         kernel.dispatch(t, "INIT");
     }
@@ -476,6 +484,7 @@ fn dispatch_shows(frame: &Value, trait_name: &str) -> Vec<f64> {
 
 fn two_tick_frame(writer_first: bool) -> Value {
     let kernel = Kernel::new(&two_tick_schema(writer_first));
+    kernel.enter(&["Emitter", "Writer", "Hud"]);
     for t in ["Emitter", "Writer", "Hud"] {
         kernel.dispatch(t, "INIT");
     }
@@ -537,6 +546,7 @@ fn on_screen(kernel: &Kernel, trait_name: &str, value: bool) {
 #[test]
 fn a_visible_tick_is_skipped_once_the_native_host_reports_its_trait_off_screen() {
     let kernel = Kernel::new(&visible_schema());
+    kernel.enter(&["V", "P"]);
     on_screen(&kernel, "V", false);
     on_screen(&kernel, "P", false);
     let mut names = fired_traits(&kernel.frame(0));
@@ -555,6 +565,7 @@ fn a_visible_tick_is_skipped_once_the_native_host_reports_its_trait_off_screen()
 #[test]
 fn control_a_visible_tick_the_native_host_never_reported_fires() {
     let kernel = Kernel::new(&visible_schema());
+    kernel.enter(&["V", "P"]);
     let mut names = fired_traits(&kernel.frame(0));
     names.sort();
     assert_eq!(names, ["P", "V"]);
@@ -564,6 +575,7 @@ fn control_a_visible_tick_the_native_host_never_reported_fires() {
 fn the_schedule_read_over_the_c_abi_is_the_record_the_kernel_followed() {
     use orbital_core::runtime::kernel::schedule::Schedule;
     let kernel = Kernel::new(&fixture("tick-counter"));
+    kernel.enter(&["Ticker", "Listener"]);
     let schedule = Schedule::new();
     schedule.run_free();
     unsafe { &*kernel.handle }.embedded().kernel().follow_schedule(schedule.clone(), "program");

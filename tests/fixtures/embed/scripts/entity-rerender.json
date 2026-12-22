@@ -2,6 +2,7 @@
   "schema": "entity-rerender",
   "clientId": "golden-client",
   "steps": [
+    { "op": "remount", "traits": ["Mover", "ScoreBoard", "Caption"] },
     { "op": "dispatch", "trait": "Mover", "event": "INIT" },
     { "op": "dispatch", "trait": "ScoreBoard", "event": "INIT" },
     { "op": "dispatch", "trait": "Caption", "event": "INIT" },

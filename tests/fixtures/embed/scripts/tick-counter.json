@@ -2,6 +2,7 @@
   "schema": "tick-counter",
   "clientId": "golden-client",
   "steps": [
+    { "op": "remount", "traits": ["Ticker", "Listener"] },
     { "op": "tickCount" },
     { "op": "dispatch", "trait": "Ticker", "event": "INIT" },
     { "op": "dispatch", "trait": "Listener", "event": "INIT" },
