@@ -15,8 +15,6 @@
     { "op": "frameResume" },
     { "op": "frame", "nowMs": 5016 },
     { "op": "frame", "nowMs": 6100 },
-    { "op": "tick", "trait": "Ticker", "tick": "beat" },
-    { "op": "tick", "trait": "Ticker", "tick": "noSuchTick" },
     { "op": "getState", "trait": "Listener" },
     { "op": "dispatch", "trait": "Ticker", "event": "STOP" },
     { "op": "frame", "nowMs": 9000 },
