@@ -218,12 +218,12 @@ fn a_state_guarded_tick_stops_after_the_transition_out_and_resumes_on_the_way_ba
 fn pause_stops_the_clock_and_resume_does_not_burst_the_paused_span() {
     let kernel = booted();
     kernel.frame(0);
-    kernel.send(serde_json::json!({ "kind": "pause" }));
+    kernel.send(serde_json::json!({ "kind": "views", "frames": false, "feed": false }));
     assert!(
         kernel.frame(5000).is_null(),
         "paused: even the frame tick is silent"
     );
-    kernel.send(serde_json::json!({ "kind": "resume" }));
+    kernel.send(serde_json::json!({ "kind": "views", "frames": true, "feed": false }));
     let first = kernel.frame(60_000);
     assert!(
         !wrote(&first, "Ticker", "beats"),
@@ -241,7 +241,7 @@ fn resume_without_a_pause_leaves_the_phase_alone() {
     let kernel = booted();
     kernel.frame(0);
     kernel.frame(400);
-    kernel.send(serde_json::json!({ "kind": "resume" }));
+    kernel.send(serde_json::json!({ "kind": "views", "frames": true, "feed": false }));
     let frame = kernel.frame(1000);
     assert!(wrote(&frame, "Ticker", "beats"), "{frame}");
 }
