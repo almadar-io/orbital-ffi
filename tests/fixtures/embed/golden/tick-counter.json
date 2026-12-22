@@ -366,44 +366,6 @@
     "droppedServerEffects": 0,
     "errors": []
   },
-  null,
-  null,
-  null,
-  {
-    "fired": {
-      "TickCounterOrbital": [
-        {
-          "trait": "Ticker",
-          "tick": "frameTick"
-        }
-      ]
-    },
-    "response": {
-      "success": true,
-      "transitioned": true,
-      "states": {},
-      "emittedEvents": [],
-      "frames": {
-        "session": "$program",
-        "from": 8,
-        "to": 9,
-        "ops": [
-          [
-            "set",
-            {
-              "Ticker": {
-                "frames": 5
-              }
-            }
-          ]
-        ]
-      }
-    },
-    "dispatches": [],
-    "browserLegs": [],
-    "droppedServerEffects": 0,
-    "errors": []
-  },
   {
     "fired": {
       "TickCounterOrbital": [
@@ -443,8 +405,8 @@
       ],
       "frames": {
         "session": "$program",
-        "from": 9,
-        "to": 12,
+        "from": 8,
+        "to": 11,
         "ops": [
           [
             "set",
@@ -466,7 +428,7 @@
             "set",
             {
               "Ticker": {
-                "frames": 6,
+                "frames": 5,
                 "guarded": 2
               }
             }
@@ -505,8 +467,8 @@
           "emittedEvents": [],
           "frames": {
             "session": "$program",
-            "from": 10,
-            "to": 11,
+            "from": 9,
+            "to": 10,
             "ops": [
               [
                 "set",
@@ -557,59 +519,40 @@
     "droppedServerEffects": 0,
     "errors": []
   },
-  "idle",
   {
-    "orbital": "TickCounterOrbital",
-    "seed": {
-      "trait": "Ticker",
-      "event": "STOP"
+    "fired": {
+      "TickCounterOrbital": [
+        {
+          "trait": "Ticker",
+          "tick": "frameTick"
+        }
+      ]
     },
     "response": {
       "success": true,
       "transitioned": true,
-      "states": {
-        "Ticker": "stopped"
-      },
+      "states": {},
       "emittedEvents": [],
       "frames": {
         "session": "$program",
-        "from": 12,
+        "from": 11,
         "to": 12,
-        "ops": []
-      },
-      "clientEffectsByTrait": [
-        {
-          "traitName": "Ticker",
-          "effect": [
-            "render-ui",
-            "main",
+        "ops": [
+          [
+            "set",
             {
-              "title": "Stopped",
-              "type": "card"
+              "Ticker": {
+                "frames": 6
+              }
             }
-          ],
-          "event": "STOP",
-          "fromState": "running"
-        }
-      ],
-      "transitions": [
-        {
-          "trait": "Ticker",
-          "from": "running",
-          "to": "stopped",
-          "event": "STOP",
-          "owner": "session",
-          "crossing": false,
-          "firedArm": 0,
-          "effects": []
-        }
-      ]
+          ]
+        ]
+      }
     },
-    "serverLegs": [],
-    "mode": "hybridClientOnly",
-    "alreadyDelivered": [],
-    "awaiting": [],
-    "statefulLeg": null
+    "dispatches": [],
+    "browserLegs": [],
+    "droppedServerEffects": 0,
+    "errors": []
   },
   {
     "fired": {
@@ -621,6 +564,10 @@
         {
           "trait": "Ticker",
           "tick": "frameTick"
+        },
+        {
+          "trait": "Ticker",
+          "tick": "guardedTick"
         }
       ]
     },
@@ -669,7 +616,8 @@
             "set",
             {
               "Ticker": {
-                "frames": 7
+                "frames": 7,
+                "guarded": 3
               }
             }
           ]
@@ -730,6 +678,208 @@
           "transitions": [
             {
               "trait": "Ticker",
+              "from": "running",
+              "to": "running",
+              "owner": "session",
+              "crossing": false,
+              "effects": []
+            },
+            {
+              "trait": "Listener",
+              "from": "idle",
+              "to": "idle",
+              "event": "HEARD",
+              "owner": "session",
+              "crossing": false,
+              "firedArm": 0,
+              "effects": []
+            }
+          ]
+        },
+        "serverLegs": [],
+        "mode": "hybridClientOnly",
+        "alreadyDelivered": [],
+        "awaiting": [],
+        "statefulLeg": null
+      }
+    ],
+    "browserLegs": [],
+    "droppedServerEffects": 0,
+    "errors": []
+  },
+  "idle",
+  {
+    "orbital": "TickCounterOrbital",
+    "seed": {
+      "trait": "Ticker",
+      "event": "STOP"
+    },
+    "response": {
+      "success": true,
+      "transitioned": true,
+      "states": {
+        "Ticker": "stopped"
+      },
+      "emittedEvents": [],
+      "frames": {
+        "session": "$program",
+        "from": 15,
+        "to": 15,
+        "ops": []
+      },
+      "clientEffectsByTrait": [
+        {
+          "traitName": "Ticker",
+          "effect": [
+            "render-ui",
+            "main",
+            {
+              "title": "Stopped",
+              "type": "card"
+            }
+          ],
+          "event": "STOP",
+          "fromState": "running"
+        }
+      ],
+      "transitions": [
+        {
+          "trait": "Ticker",
+          "from": "running",
+          "to": "stopped",
+          "event": "STOP",
+          "owner": "session",
+          "crossing": false,
+          "firedArm": 0,
+          "effects": []
+        }
+      ]
+    },
+    "serverLegs": [],
+    "mode": "hybridClientOnly",
+    "alreadyDelivered": [],
+    "awaiting": [],
+    "statefulLeg": null
+  },
+  {
+    "fired": {
+      "TickCounterOrbital": [
+        {
+          "trait": "Ticker",
+          "tick": "beat"
+        },
+        {
+          "trait": "Ticker",
+          "tick": "frameTick"
+        }
+      ]
+    },
+    "response": {
+      "success": true,
+      "transitioned": true,
+      "states": {},
+      "emittedEvents": [
+        {
+          "event": "BEAT",
+          "payload": {
+            "beats": 4
+          },
+          "source": {
+            "orbital": "TickCounterOrbital",
+            "orbitalId": "orb_01M4FRNC8VGQCGFY0D9BZQB2Q0",
+            "trait": "Ticker",
+            "traitId": "trt_01M4FRNC8V2N1A7W8BHTZAP1BJ",
+            "tick": "beat"
+          },
+          "external": true
+        }
+      ],
+      "frames": {
+        "session": "$program",
+        "from": 15,
+        "to": 18,
+        "ops": [
+          [
+            "set",
+            {
+              "Ticker": {
+                "beats": 4
+              }
+            }
+          ],
+          [
+            "set",
+            {
+              "Listener": {
+                "heard": 4
+              }
+            }
+          ],
+          [
+            "set",
+            {
+              "Ticker": {
+                "frames": 8
+              }
+            }
+          ]
+        ]
+      },
+      "clientEffectsByTrait": [
+        {
+          "traitName": "Ticker",
+          "effect": [
+            "render-ui",
+            "main",
+            {
+              "label": "Beats",
+              "type": "stat-display",
+              "value": 4
+            }
+          ]
+        }
+      ]
+    },
+    "dispatches": [
+      {
+        "trait": "Ticker",
+        "orbital": "TickCounterOrbital",
+        "seed": {
+          "trait": "Ticker",
+          "event": "BEAT"
+        },
+        "response": {
+          "success": true,
+          "transitioned": true,
+          "states": {
+            "Listener": "idle"
+          },
+          "emittedEvents": [],
+          "frames": {
+            "session": "$program",
+            "from": 16,
+            "to": 17,
+            "ops": [
+              [
+                "set",
+                {
+                  "Listener": {
+                    "heard": 4
+                  }
+                }
+              ]
+            ]
+          },
+          "effectResults": [
+            {
+              "effect": "set",
+              "action": "@entity.heard",
+              "success": true
+            }
+          ],
+          "transitions": [
+            {
+              "trait": "Ticker",
               "from": "stopped",
               "to": "stopped",
               "owner": "session",
@@ -774,8 +924,8 @@
       "emittedEvents": [],
       "frames": {
         "session": "$program",
-        "from": 15,
-        "to": 15,
+        "from": 18,
+        "to": 18,
         "ops": []
       },
       "clientEffectsByTrait": [
@@ -787,7 +937,7 @@
             {
               "label": "Beats",
               "type": "stat-display",
-              "value": 3
+              "value": 4
             }
           ],
           "event": "RESUME",
@@ -838,7 +988,7 @@
         {
           "event": "BEAT",
           "payload": {
-            "beats": 4
+            "beats": 5
           },
           "source": {
             "orbital": "TickCounterOrbital",
@@ -852,14 +1002,14 @@
       ],
       "frames": {
         "session": "$program",
-        "from": 15,
-        "to": 18,
+        "from": 18,
+        "to": 21,
         "ops": [
           [
             "set",
             {
               "Ticker": {
-                "beats": 4
+                "beats": 5
               }
             }
           ],
@@ -867,7 +1017,7 @@
             "set",
             {
               "Listener": {
-                "heard": 4
+                "heard": 5
               }
             }
           ],
@@ -875,8 +1025,8 @@
             "set",
             {
               "Ticker": {
-                "frames": 8,
-                "guarded": 3
+                "frames": 9,
+                "guarded": 4
               }
             }
           ]
@@ -891,7 +1041,7 @@
             {
               "label": "Beats",
               "type": "stat-display",
-              "value": 4
+              "value": 5
             }
           ]
         }
@@ -914,14 +1064,14 @@
           "emittedEvents": [],
           "frames": {
             "session": "$program",
-            "from": 16,
-            "to": 17,
+            "from": 19,
+            "to": 20,
             "ops": [
               [
                 "set",
                 {
                   "Listener": {
-                    "heard": 4
+                    "heard": 5
                   }
                 }
               ]

@@ -22,7 +22,7 @@ use crate::kernel_c_api::{
     orbital_kernel_resolve_rows, orbital_kernel_run, orbital_kernel_set_theme_mode, orbital_kernel_set_trait_on_screen,
     orbital_kernel_host_ask_route, orbital_kernel_snapshot, orbital_kernel_take, orbital_language_install, OrbitalKernelHandle,
 };
-use jni::objects::{JClass, JString};
+use jni::objects::{JClass, JObject, JString};
 use jni::sys::{jboolean, jlong, jstring};
 use jni::JNIEnv;
 
@@ -44,6 +44,7 @@ pub const KERNEL_JNI_SYMBOLS: &[&str] = &[
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeDestroy",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativePost",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeRun",
+    "Java_generated_patterns_core_OrbitalKernelBridge_nativeOnLanded",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeTake",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeHostAskRoute",
     "Java_generated_patterns_core_OrbitalKernelBridge_nativeFramesSince",
@@ -148,6 +149,41 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeRu
 ) {
     let outcome = catch_panic(|| unsafe { orbital_kernel_run(handle_of(handle), now_ms.max(0) as u64) });
     settle(handle, outcome.map(Some), ());
+}
+
+/// JNI entry: `OrbitalKernelBridge.nativeOnLanded(handle, callback)`: `callback.onLanded()` is called on a kernel
+/// worker thread when an answer lands; it only posts `nativeRun` to the thread that drives this kernel. The handle holds
+/// `callback` until `nativeDestroy`.
+#[no_mangle]
+pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeOnLanded<'local>(
+    env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jlong,
+    callback: JObject<'local>,
+) {
+    let outcome = catch_panic(|| {
+        // SAFETY: a non-zero handle is one `nativeInit` answered and `nativeDestroy` has not taken.
+        let handle_ref = unsafe { handle_of(handle).as_ref() }?;
+        let held = env.get_java_vm().and_then(|vm| Ok((vm, env.new_global_ref(&callback)?)));
+        match held {
+            Ok((vm, callback)) => handle_ref.wake_host_with(Box::new(move || {
+                let told = vm.attach_current_thread().and_then(|mut env| {
+                    let called = env.call_method(&callback, "onLanded", "()V", &[]).map(|_| ());
+                    if env.exception_check()? {
+                        env.exception_describe()?;
+                        env.exception_clear()?;
+                    }
+                    called
+                });
+                if let Err(error) = told {
+                    tracing::error!(target: "almadar::ffi", %error, "onLanded was not called");
+                }
+            })),
+            Err(error) => unsafe { record_bridge_panic(handle_of(handle), &format!("nativeOnLanded: {error}")) },
+        }
+        Some(())
+    });
+    settle(handle, outcome, ());
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeTake(handle)`: the `ClientOut` JSON array owed now.

@@ -71,7 +71,7 @@ pub unsafe extern "C" fn orbital_kernel_init_held(digest: *const c_char, client_
         let digest = ProgramDigest::from_hex(digest).ok_or_else(|| InitError::Argument(format!("program-digest: `{digest}` is not a program hash")))?;
         let schema = ProgramRef::Held(digest).resolve(held_programs()).map_err(|e| InitError::Argument(e.to_string()))?;
         let port = ClientPort::new((*schema).clone(), client_id)?;
-        Ok(OrbitalKernelHandle { port, last_error: Mutex::new(String::new()) })
+        Ok(OrbitalKernelHandle { port, last_error: Mutex::new(String::new()), landed: LandedHook::default() })
     }));
     match result {
         Ok(Ok(handle)) => {
@@ -97,9 +97,37 @@ static INIT_ERROR: Mutex<String> = Mutex::new(String::new());
 pub struct OrbitalKernelHandle {
     port: ClientPort,
     last_error: Mutex<String>,
+    landed: LandedHook,
+}
+
+/// The host's wake, called under its own lock so that none is running or can start once the handle is destroyed.
+#[derive(Clone, Default)]
+struct LandedHook(Arc<Mutex<Option<Box<dyn Fn() + Send>>>>);
+
+impl LandedHook {
+    fn set(&self, told: Box<dyn Fn() + Send>) {
+        *self.0.lock() = Some(told);
+    }
+
+    fn tell(&self) {
+        if let Some(told) = self.0.lock().as_ref() {
+            told();
+        }
+    }
+
+    fn close(&self) {
+        *self.0.lock() = None;
+    }
 }
 
 impl OrbitalKernelHandle {
+    /// Replace the host's wake; the one hook the kernel holds calls whatever is set now.
+    pub(crate) fn wake_host_with(&self, told: Box<dyn Fn() + Send>) {
+        self.landed.set(told);
+        let hook = self.landed.clone();
+        self.embedded().on_landed(Arc::new(move || hook.tell()));
+    }
+
     pub(crate) fn embedded(&self) -> &EmbeddedKernel {
         self.port.kernel().embedded()
     }
@@ -209,6 +237,7 @@ pub unsafe extern "C" fn orbital_kernel_init(
             Ok(OrbitalKernelHandle {
                 port,
                 last_error: Mutex::new(String::new()),
+                landed: LandedHook::default(),
             })
         },
     ));
@@ -262,8 +291,34 @@ pub unsafe extern "C" fn orbital_language_install(bundle: *const c_char) -> *mut
 pub unsafe extern "C" fn orbital_kernel_destroy(handle: *mut OrbitalKernelHandle) {
     if !handle.is_null() {
         let _ = catch_unwind(AssertUnwindSafe(|| {
-            let _ = Box::from_raw(handle);
+            let handle = Box::from_raw(handle);
+            handle.landed.close();
         }));
+    }
+}
+
+/// `told(context)` is called on a kernel worker thread when an answer lands: the host only wakes its own thread and
+/// calls `orbital_kernel_run` there. `told` must not call into the kernel or wait on the host's thread. A later call
+/// replaces the wake. `context` must stay valid until `orbital_kernel_destroy` returns; no call is made after that.
+///
+/// # Safety
+/// `handle` must be valid or null; `told` must be safe to call from any thread with `context`.
+#[no_mangle]
+pub unsafe extern "C" fn orbital_kernel_on_landed(
+    handle: *mut OrbitalKernelHandle,
+    told: extern "C" fn(*mut std::ffi::c_void),
+    context: *mut std::ffi::c_void,
+) {
+    if handle.is_null() {
+        return;
+    }
+    let handle_ref = &*handle;
+    let context = context as usize;
+    let registered = catch_unwind(AssertUnwindSafe(|| {
+        handle_ref.wake_host_with(Box::new(move || told(context as *mut std::ffi::c_void)));
+    }));
+    if registered.is_err() {
+        set_error(handle_ref, "panic during on_landed");
     }
 }
 
@@ -297,8 +352,8 @@ pub unsafe extern "C" fn orbital_kernel_post(handle: *mut OrbitalKernelHandle, m
     }
 }
 
-/// Run what was posted on the calling thread, at the host's monotonic `now_ms`, until every job waits on an answer.
-/// A run that finds another thread running returns at once; that thread runs this run's inputs too.
+/// Run the turns landed answers left, then what was posted, on the calling thread, at the host's monotonic `now_ms`,
+/// until every job waits on an answer. A run that finds another thread running the port leaves this run's inputs to it.
 ///
 /// # Safety
 /// `handle` must be valid or null.
@@ -308,7 +363,10 @@ pub unsafe extern "C" fn orbital_kernel_run(handle: *mut OrbitalKernelHandle, no
         return;
     }
     let handle_ref = &*handle;
-    if catch_unwind(AssertUnwindSafe(|| handle_ref.port.run(now_ms))).is_err() {
+    let ran = catch_unwind(AssertUnwindSafe(|| {
+        handle_ref.port.run(now_ms);
+    }));
+    if ran.is_err() {
         set_error(handle_ref, "panic during run");
     }
 }
@@ -583,6 +641,7 @@ pub const KERNEL_C_SYMBOLS: &[&str] = &[
     "orbital_kernel_destroy",
     "orbital_kernel_post",
     "orbital_kernel_run",
+    "orbital_kernel_on_landed",
     "orbital_kernel_take",
     "orbital_kernel_host_ask_route",
     "orbital_kernel_get_state",
@@ -779,6 +838,45 @@ pub(crate) mod tests {
             orbital_kernel_run(handle, 0);
             let outs = take(handle);
             assert!(outs.iter().any(|out| out["kind"] == "done" && out["input"] == input), "{outs:?}");
+            orbital_kernel_destroy(handle);
+        }
+    }
+
+    extern "C" fn count_wake(context: *mut std::ffi::c_void) {
+        unsafe { &*(context as *const std::sync::atomic::AtomicUsize) }.fetch_add(1, Ordering::SeqCst);
+    }
+
+    /// The registered wake reaches the host with its context until the handle is destroyed. The kernel's call of it on
+    /// a landing is `a_hook_on_the_embedded_kernel_hears_an_answer_landing` in core.
+    #[test]
+    fn a_registered_wake_is_told_with_its_context_and_never_after_destroy() {
+        unsafe {
+            let wakes = std::sync::atomic::AtomicUsize::new(0);
+            let handle = init_handle();
+            orbital_kernel_on_landed(handle, count_wake, std::ptr::from_ref(&wakes).cast_mut().cast());
+            let hook = (&*handle).landed.clone();
+            assert_eq!(wakes.load(Ordering::SeqCst), 0, "registering wakes nobody");
+            std::thread::scope(|worker| {
+                worker.spawn(|| hook.tell());
+            });
+            assert_eq!(wakes.load(Ordering::SeqCst), 1);
+            orbital_kernel_destroy(handle);
+            hook.tell();
+            assert_eq!(wakes.load(Ordering::SeqCst), 1, "a destroyed handle wakes nobody");
+        }
+    }
+
+    /// Control: work the host's own run does, with no answer landing off its thread, wakes nobody.
+    #[test]
+    fn control_a_run_where_nothing_lands_wakes_nobody() {
+        unsafe {
+            let wakes = std::sync::atomic::AtomicUsize::new(0);
+            let handle = init_handle();
+            orbital_kernel_on_landed(handle, count_wake, std::ptr::from_ref(&wakes).cast_mut().cast());
+            let input = post(handle, serde_json::json!({ "kind": "hostAsked", "op": "auth/sign-out", "succeeded": true }));
+            orbital_kernel_run(handle, 0);
+            assert!(take(handle).iter().any(|out| out["kind"] == "done" && out["input"] == input));
+            assert_eq!(wakes.load(Ordering::SeqCst), 0);
             orbital_kernel_destroy(handle);
         }
     }
