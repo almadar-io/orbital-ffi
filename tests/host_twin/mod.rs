@@ -10,6 +10,7 @@
 use orbital_core::effects::response::{EventRequest, EventResponse};
 use orbital_core::effects::{ClientEffect, RunTick};
 use orbital_core::embed::{EmbeddedServer, ServerProgress, ServerRefusal};
+use orbital_core::runtime::kernel::schedule::RecordedMessage;
 use orbital_core::runtime::DispatchClock;
 use orbital_core::Value;
 use orbital_ffi::kernel_c_api::*;
@@ -280,7 +281,7 @@ impl Played {
                 let viewer = viewer.expect("an end names its viewer");
                 assert!(self.server.close_live_stream(self.live.remove(viewer).expect("the viewer's live stream is open")));
                 let deadline = Instant::now() + BOUND;
-                let ended = |played: &Self| played.server.recorded_schedule()[played.seen..].iter().any(|e| e.message == "end-session" && e.key.as_deref() == Some(viewer));
+                let ended = |played: &Self| played.server.recorded_schedule()[played.seen..].iter().any(|e| e.message == RecordedMessage::EndSession && e.key.as_deref() == Some(viewer));
                 while !self.server.kernel().session_ended(viewer) || !ended(self) {
                     assert!(Instant::now() < deadline, "{viewer}'s session never ended");
                     std::thread::sleep(Duration::from_millis(2));
