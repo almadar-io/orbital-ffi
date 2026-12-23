@@ -33,7 +33,7 @@ cc = "1"
 
 [dev-dependencies]
 orbital-lolo = { git = "https://github.com/almadar-io/orbital-lolo", branch = "main" }
-criterion = { version = "0.5", default-features = false, features = ["cargo_bench_support"] }
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 
 [[bench]]
 name = "c_abi_fixtures"
