@@ -152,8 +152,10 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeRu
 }
 
 /// JNI entry: `OrbitalKernelBridge.nativeOnLanded(handle, callback)`: `callback.onLanded()` is called on a kernel
-/// worker thread when an answer lands; it only posts `nativeRun` to the thread that drives this kernel. The handle holds
-/// `callback` until `nativeDestroy`.
+/// worker thread when an answer lands, and on the host's own thread, inside a native call, when that call moves the
+/// next wake earlier; it only posts `nativeRun` to the thread that drives this kernel, never calling it directly, and
+/// the host holds no lock `onLanded` takes while it calls a native door. The handle holds `callback` until
+/// `nativeDestroy`.
 #[no_mangle]
 pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeOnLanded<'local>(
     env: JNIEnv<'local>,

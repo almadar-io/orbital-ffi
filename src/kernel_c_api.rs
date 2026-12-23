@@ -297,9 +297,10 @@ pub unsafe extern "C" fn orbital_kernel_destroy(handle: *mut OrbitalKernelHandle
     }
 }
 
-/// `told(context)` is called on a kernel worker thread when an answer lands: the host only wakes its own thread and
-/// calls `orbital_kernel_run` there. `told` must not call into the kernel or wait on the host's thread. A later call
-/// replaces the wake. `context` must stay valid until `orbital_kernel_destroy` returns; no call is made after that.
+/// `told(context)` is called on a kernel worker thread when an answer lands, and on the host's own thread, inside
+/// `orbital_kernel_post` or `orbital_kernel_run`, when a call moves the next wake earlier: the host only wakes its
+/// driving thread and calls `orbital_kernel_run` there. `told` must not call into the kernel or wait on the host's
+/// thread, and the host must hold no lock `told` takes while it calls a kernel door. A later call replaces the wake. `context` must stay valid until `orbital_kernel_destroy` returns; no call is made after that.
 ///
 /// # Safety
 /// `handle` must be valid or null; `told` must be safe to call from any thread with `context`.
@@ -846,20 +847,24 @@ pub(crate) mod tests {
         unsafe { &*(context as *const std::sync::atomic::AtomicUsize) }.fetch_add(1, Ordering::SeqCst);
     }
 
-    /// The registered wake reaches the host with its context until the handle is destroyed. The kernel's call of it on
-    /// a landing is `a_hook_on_the_embedded_kernel_hears_an_answer_landing` in core.
+    /// The registered wake reaches the host with its context when the kernel calls it, here because a run left with an
+    /// earlier wake than it entered with (a mounted page's ticks), and never after the handle is destroyed.
     #[test]
     fn a_registered_wake_is_told_with_its_context_and_never_after_destroy() {
         unsafe {
             let wakes = std::sync::atomic::AtomicUsize::new(0);
-            let handle = init_handle();
+            let schema_json = cstr(&crate::resolved_fixture("tick-counter"));
+            let client_id = cstr("test-client");
+            let handle = orbital_kernel_init(schema_json.as_ptr(), client_id.as_ptr());
             orbital_kernel_on_landed(handle, count_wake, std::ptr::from_ref(&wakes).cast_mut().cast());
-            let hook = (&*handle).landed.clone();
+            post(handle, serde_json::json!({ "kind": "registered", "answer": { "kind": "answered", "status": 404, "body": "" } }));
+            orbital_kernel_run(handle, 0);
+            take(handle);
             assert_eq!(wakes.load(Ordering::SeqCst), 0, "registering wakes nobody");
-            std::thread::scope(|worker| {
-                worker.spawn(|| hook.tell());
-            });
-            assert_eq!(wakes.load(Ordering::SeqCst), 1);
+            post(handle, serde_json::json!({ "kind": "enter", "mountKey": "page", "traits": ["Ticker", "Listener"] }));
+            orbital_kernel_run(handle, 0);
+            assert_eq!(wakes.load(Ordering::SeqCst), 1, "{:?}", take(handle));
+            let hook = (&*handle).landed.clone();
             orbital_kernel_destroy(handle);
             hook.tell();
             assert_eq!(wakes.load(Ordering::SeqCst), 1, "a destroyed handle wakes nobody");
