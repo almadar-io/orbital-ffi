@@ -24,7 +24,7 @@ chrono = { version = "0.4", features = ["serde"] }
 # Default features are empty (no java-locator/libloading invocation API) —
 # these bridges only marshal args the JVM already handed them, so the crate
 # builds and typechecks on every host/cross target, not just Android.
-jni = "0.21.1"
+jni = "0.22.5"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "std"] }
 
