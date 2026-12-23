@@ -264,9 +264,9 @@ impl Played {
                 let at = step["at"].as_u64().expect("a wake names its instant");
                 self.now.store(at, Ordering::SeqCst);
                 let mut ran = Vec::new();
-                for (orbital, ticks) in self.server.wake(at).ticks {
-                    for fired in ticks {
-                        ran.push(self.start(&orbital, orbital_core::embed::tick_request(&fired)));
+                for (orbital, requests) in self.server.drive_due(at).requests {
+                    for request in requests {
+                        ran.push(self.start(&orbital, request));
                     }
                 }
                 answers.absorb(ran);
