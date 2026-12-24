@@ -92,6 +92,11 @@ pub unsafe extern "C" fn orbital_kernel_init_held(digest: *const c_char, client_
 /// Why the last `orbital_kernel_init` returned null: there is no handle to carry a `last_error`.
 static INIT_ERROR: Mutex<String> = Mutex::new(String::new());
 
+/// Record why a bridge's init returned no handle before it reached `orbital_kernel_init`.
+pub(crate) fn set_init_error(message: &str) {
+    *INIT_ERROR.lock() = message.to_string();
+}
+
 /// Opaque handle wrapping the client port and the kernel behind it. `last_error` is per-handle so two threads sharing
 /// this pointer (the UI thread + a background reconcile thread) never race on a thread-local.
 pub struct OrbitalKernelHandle {
@@ -137,7 +142,7 @@ fn set_error(handle: &OrbitalKernelHandle, msg: impl Into<String>) {
     *handle.last_error.lock() = msg.into();
 }
 
-/// Record a panic a bridge caught around a call on `handle`; a null handle has no channel to carry it.
+/// Record why a bridge's call on `handle` answered nothing (a caught panic, an unreadable argument); a null handle has no channel to carry it.
 ///
 /// # Safety
 /// `handle` must be valid or null.
@@ -440,8 +445,8 @@ pub unsafe extern "C" fn orbital_kernel_frames_since(
     }
 }
 
-/// Current state name for a trait instance, or `""` when unset. Plain string,
-/// not JSON.
+/// Current state name for a trait instance, or `""` for a trait the program does not declare. Plain string,
+/// not JSON. Null, with `last_error` set, when the call failed.
 ///
 /// # Safety
 /// `handle` must be valid; `trait_name` must be a valid C string; `entity_id`
@@ -458,7 +463,7 @@ pub unsafe extern "C" fn orbital_kernel_get_state(
     let handle_ref = &*handle;
     let result = catch_unwind(AssertUnwindSafe(|| -> Result<String, String> {
         let trait_name = read_str(trait_name).ok_or("trait_name is null/invalid utf-8")?;
-        let entity_id = read_str(entity_id);
+        let entity_id = if entity_id.is_null() { None } else { Some(read_str(entity_id).ok_or("entity_id is invalid utf-8")?) };
         Ok(handle_ref.embedded().get_state(trait_name, entity_id))
     }));
 
@@ -466,11 +471,11 @@ pub unsafe extern "C" fn orbital_kernel_get_state(
         Ok(Ok(state)) => to_c_string(state),
         Ok(Err(e)) => {
             set_error(handle_ref, e);
-            to_c_string(String::new())
+            ptr::null_mut()
         }
         Err(_) => {
             set_error(handle_ref, "panic during get_state");
-            to_c_string(String::new())
+            ptr::null_mut()
         }
     }
 }
@@ -513,10 +518,10 @@ pub unsafe extern "C" fn orbital_kernel_schedule(handle: *mut OrbitalKernelHandl
     }
 }
 
-/// Resolve a row-set reference (`ref_json` = a `RowSetRef`, the `ref` of a `$rowSet` marker) through the
-/// kernel's one resolver (`RuntimeKernel::resolve_rows`): the rows as they are now, re-checked against the
+/// Resolve a row-set reference (`ref_json` = a `RowSetRef`, the `ref` of a `$rowSet` marker) by where its rows are
+/// held (`ClientKernel::resolve_rows_through`): a client-resident entity's rows as they are now, re-checked against the
 /// `@read` policy of the identity bound to the handle's session (anonymous when none is), with the re-counted total, as `{"rows": [...], "total": N}`. A reference
-/// the client cannot resolve answers `{"error": ...}` and sets `last_error`.
+/// the client cannot resolve, a server-held entity's among them, answers `{"error": ...}` and sets `last_error`.
 ///
 /// # Safety
 /// `handle` must be valid; `ref_json` must be a valid C string.
@@ -533,7 +538,7 @@ pub unsafe extern "C" fn orbital_kernel_resolve_rows(
         let ref_json = read_str(ref_json).ok_or("ref_json is null/invalid utf-8")?;
         let reference: orbital_core::runtime::row_query::RowSetRef =
             serde_json::from_str(ref_json).map_err(|e| format!("parse ref_json: {e}"))?;
-        handle_ref.embedded().resolve_rows(&reference)
+        handle_ref.port.kernel().resolve_rows_through(&reference, None)
     }));
     match result {
         Ok(Ok(page)) => to_json(handle_ref, &page),
@@ -566,29 +571,6 @@ pub unsafe extern "C" fn orbital_kernel_set_theme_mode(
         Ok(Ok(mode)) => handle_ref.embedded().set_theme_mode(mode),
         Ok(Err(e)) => set_error(handle_ref, e),
         Err(_) => set_error(handle_ref, "panic during set_theme_mode"),
-    }
-}
-
-/// Report whether `trait_name`'s rendered output is on screen (`EmbeddedKernel::set_trait_on_screen`): a `[visible]`
-/// tick of a trait reported off screen is skipped. A null or non-UTF-8 `trait_name` sets `last_error` and is a no-op.
-///
-/// # Safety
-/// `handle` must be valid; `trait_name` must be a valid C string.
-#[no_mangle]
-pub unsafe extern "C" fn orbital_kernel_set_trait_on_screen(
-    handle: *mut OrbitalKernelHandle,
-    trait_name: *const c_char,
-    on_screen: bool,
-) {
-    if handle.is_null() {
-        return;
-    }
-    let handle_ref = &*handle;
-    let result = catch_unwind(AssertUnwindSafe(|| read_str(trait_name).ok_or("trait is null/invalid utf-8")));
-    match result {
-        Ok(Ok(trait_name)) => handle_ref.embedded().set_trait_on_screen(trait_name, on_screen),
-        Ok(Err(e)) => set_error(handle_ref, e),
-        Err(_) => set_error(handle_ref, "panic during set_trait_on_screen"),
     }
 }
 
@@ -649,7 +631,6 @@ pub const KERNEL_C_SYMBOLS: &[&str] = &[
     "orbital_kernel_snapshot",
     "orbital_kernel_resolve_rows",
     "orbital_kernel_set_theme_mode",
-    "orbital_kernel_set_trait_on_screen",
     "orbital_kernel_last_error",
     "orbital_kernel_free_string",
 ];
@@ -1039,19 +1020,40 @@ pub(crate) mod tests {
         }
     }
 
+    unsafe fn last_error(handle: *mut OrbitalKernelHandle) -> String {
+        let raw = orbital_kernel_last_error(handle);
+        let message = CStr::from_ptr(raw).to_str().unwrap().to_string();
+        orbital_kernel_free_string(raw);
+        message
+    }
+
     #[test]
-    fn set_trait_on_screen_takes_a_trait_and_refuses_a_null_one() {
+    fn a_state_read_with_an_unreadable_argument_is_null_with_the_reason() {
         unsafe {
             let handle = init_handle();
-            assert!(!handle.is_null());
-            let name = cstr("Anything");
-            orbital_kernel_set_trait_on_screen(handle, name.as_ptr(), false);
-            orbital_kernel_set_trait_on_screen(handle, name.as_ptr(), true);
-            orbital_kernel_set_trait_on_screen(handle, std::ptr::null(), false);
-            let err = orbital_kernel_last_error(handle);
-            let err_s = CStr::from_ptr(err).to_str().unwrap().to_string();
-            assert!(err_s.contains("trait is null"), "got {err_s}");
-            orbital_kernel_free_string(err);
+            assert!(orbital_kernel_get_state(handle, ptr::null(), ptr::null()).is_null());
+            assert!(last_error(handle).starts_with("trait_name"));
+            let (name, bad_id) = (cstr("TaskCRUD"), CString::new(vec![0xff_u8]).unwrap());
+            assert!(orbital_kernel_get_state(handle, name.as_ptr(), bad_id.as_ptr()).is_null(), "never read as no entity id");
+            assert!(last_error(handle).starts_with("entity_id"));
+            orbital_kernel_destroy(handle);
+        }
+    }
+
+    #[test]
+    fn control_a_state_read_answers_the_kernels_state_and_empty_for_an_undeclared_trait() {
+        unsafe {
+            let handle = init_handle();
+            let read = |name: &str| {
+                let raw = orbital_kernel_get_state(handle, cstr(name).as_ptr(), ptr::null());
+                assert!(!raw.is_null());
+                let state = CStr::from_ptr(raw).to_str().unwrap().to_string();
+                orbital_kernel_free_string(raw);
+                state
+            };
+            assert!(!read("TaskCRUD").is_empty());
+            assert_eq!(read("NoSuchTrait"), "");
+            assert_eq!(last_error(handle), "");
             orbital_kernel_destroy(handle);
         }
     }

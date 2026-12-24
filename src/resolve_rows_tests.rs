@@ -11,11 +11,15 @@ fn c(s: &str) -> CString {
 }
 
 fn schema() -> CString {
+    schema_with("runtime")
+}
+
+fn schema_with(persistence: &str) -> CString {
     c(&json!({
         "name": "rows", "typeContractVersion": 1, "orbitals": [{
             "name": "Main",
             "entity": {
-                "name": "Ticket", "persistence": "runtime",
+                "name": "Ticket", "persistence": persistence,
                 "fields": [{ "name": "id", "type": "string" }, { "name": "title", "type": "string" }, { "name": "owner", "type": "string" }],
                 "read_policy": ["!=", ["object/get", "@entity", "owner"], "u2"]
             },
@@ -94,6 +98,21 @@ fn control_a_hidden_row_stays_hidden_on_every_resolve_since_no_call_names_a_view
                 .collect();
             assert_eq!(ids, vec!["t1", "t3"], "{page}");
         }
+        orbital_kernel_destroy(handle);
+    }
+}
+
+/// Control: the runtime entity of the tests above is this client's own, and still resolves here.
+#[test]
+fn a_reference_to_a_server_held_entity_is_refused_by_a_client_with_no_server() {
+    unsafe {
+        let handle = orbital_kernel_init(schema_with("persistent").as_ptr(), c("resolve-rows").as_ptr());
+        assert!(!handle.is_null());
+        let answer = take(orbital_kernel_resolve_rows(handle, reference(&["t1"]).as_ptr()));
+        assert!(answer["error"].as_str().is_some_and(|e| e.contains("held by a server")), "{answer}");
+        assert!(answer.get("rows").is_none(), "{answer}");
+        let last = take_plain(orbital_kernel_last_error(handle));
+        assert!(last.contains("held by a server"), "{last}");
         orbital_kernel_destroy(handle);
     }
 }
