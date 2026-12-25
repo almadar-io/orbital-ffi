@@ -27,7 +27,7 @@ impl Kernel {
     fn new(schema_json: &str) -> Self {
         let schema = CString::new(schema_json).unwrap();
         let client = CString::new("test-client").unwrap();
-        let handle = unsafe { orbital_kernel_init(schema.as_ptr(), client.as_ptr()) };
+        let handle = unsafe { orbital_kernel_init(schema.as_ptr(), client.as_ptr(), c"whole".as_ptr()) };
         assert!(!handle.is_null(), "kernel init: {}", unsafe { CStr::from_ptr(crate::kernel_c_api::orbital_kernel_init_error()) }.to_string_lossy());
         let kernel = Self { handle, now_ms: Cell::new(0) };
         kernel.send(serde_json::json!({ "kind": "registered", "answer": { "kind": "answered", "status": 404, "body": "" } }));

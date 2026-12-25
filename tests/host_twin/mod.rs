@@ -75,7 +75,7 @@ struct Phone {
 impl Phone {
     fn open(schema_json: &str, viewer: &str) -> Self {
         let (schema, client) = (cstring(schema_json), cstring(viewer));
-        let handle = unsafe { orbital_kernel_init(schema.as_ptr(), client.as_ptr()) };
+        let handle = unsafe { orbital_kernel_init(schema.as_ptr(), client.as_ptr(), c"whole".as_ptr()) };
         assert!(!handle.is_null(), "{viewer}'s kernel did not init");
         let phone = Self { handle };
         let registered = json!({ "kind": "registered", "answer": { "kind": "answered", "status": 200, "body": json!({ "topology": "stateful" }).to_string() } });

@@ -66,7 +66,7 @@ impl Driver for CAbiDriver {
         let schema = cstr(&fixture.schema.to_string())?;
         let client = cstr("bench")?;
         unsafe {
-            let handle = orbital_kernel_init(schema.as_ptr(), client.as_ptr());
+            let handle = orbital_kernel_init(schema.as_ptr(), client.as_ptr(), c"whole".as_ptr());
             if handle.is_null() {
                 return Err(format!(
                     "{}: orbital_kernel_init returned null",

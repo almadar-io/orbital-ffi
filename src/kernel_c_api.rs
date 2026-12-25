@@ -13,6 +13,7 @@
 use orbital_core::client::{ClientIn, ClientPort};
 use orbital_core::embed::{parse_theme_mode, EmbeddedKernel};
 use orbital_core::program_ref::{held_programs, ProgramDigest, ProgramRef};
+use orbital_core::runtime::config::ProgramHalves;
 use orbital_core::OrbitalSchema;
 use std::sync::Arc;
 use parking_lot::Mutex;
@@ -61,16 +62,16 @@ pub unsafe extern "C" fn orbital_program_held(digest: *const c_char) -> i32 {
 /// `program-not-held` in `orbital_kernel_init_error`: the host opens again with `orbital_kernel_init` and the whole program.
 ///
 /// # Safety
-/// Both arguments must be valid null-terminated UTF-8 C strings, or null.
+/// Every argument must be a valid null-terminated UTF-8 C string, or null.
 #[no_mangle]
-pub unsafe extern "C" fn orbital_kernel_init_held(digest: *const c_char, client_id: *const c_char) -> *mut OrbitalKernelHandle {
+pub unsafe extern "C" fn orbital_kernel_init_held(digest: *const c_char, client_id: *const c_char, halves: *const c_char) -> *mut OrbitalKernelHandle {
     crate::platform_log::install();
     let result = catch_unwind(AssertUnwindSafe(|| -> Result<OrbitalKernelHandle, InitError> {
         let digest = read_str(digest).ok_or(InitError::Argument("digest is null/invalid utf-8".to_string()))?;
         let client_id = read_str(client_id).ok_or(InitError::Argument("client_id is null/invalid utf-8".to_string()))?;
         let digest = ProgramDigest::from_hex(digest).ok_or_else(|| InitError::Argument(format!("program-digest: `{digest}` is not a program hash")))?;
         let schema = ProgramRef::Held(digest).resolve(held_programs()).map_err(|e| InitError::Argument(e.to_string()))?;
-        let port = ClientPort::new((*schema).clone(), client_id)?;
+        let port = ClientPort::reading_lazy((*schema).clone(), client_id, None, read_halves(halves)?)?;
         Ok(OrbitalKernelHandle { port, last_error: Mutex::new(String::new()), landed: LandedHook::default() })
     }));
     match result {
@@ -210,18 +211,32 @@ impl From<orbital_core::runtime::kernel::EntryError> for InitError {
     }
 }
 
+/// The program's halves as the host states them, `"whole"` or `"split"` (EXEC-TICK-3).
+///
+/// # Safety
+/// `halves` must be a valid null-terminated UTF-8 C string, or null.
+unsafe fn read_halves(halves: *const c_char) -> Result<ProgramHalves, InitError> {
+    match read_str(halves) {
+        Some("whole") => Ok(ProgramHalves::Whole),
+        Some("split") => Ok(ProgramHalves::Split),
+        Some(other) => Err(InitError::Argument(format!("halves: `{other}` is not \"whole\" or \"split\""))),
+        None => Err(InitError::Argument("halves is null/invalid utf-8".to_string())),
+    }
+}
+
 /// Create a kernel handle from an ALREADY-RESOLVED schema JSON (`orb compile`'s
-/// `resolved_schema.json`) and a client id. Every trait is indexed to its
+/// `resolved_schema.json`), a client id and the program's halves. Every trait is indexed to its
 /// owning orbital (see `TraitOwners`). Returns null (nothing to report through — no handle yet)
 /// on a null/invalid argument or a schema that fails to parse/register.
 ///
 /// # Safety
-/// `resolved_schema_json` and `client_id` must be valid null-terminated UTF-8
+/// `resolved_schema_json`, `client_id` and `halves` must be valid null-terminated UTF-8
 /// C strings, or null.
 #[no_mangle]
 pub unsafe extern "C" fn orbital_kernel_init(
     resolved_schema_json: *const c_char,
     client_id: *const c_char,
+    halves: *const c_char,
 ) -> *mut OrbitalKernelHandle {
     crate::platform_log::install();
     let result = catch_unwind(AssertUnwindSafe(
@@ -237,7 +252,7 @@ pub unsafe extern "C" fn orbital_kernel_init(
             let schema = Arc::new(schema);
             held_programs().hold(Arc::clone(&schema)).map_err(|e| InitError::Argument(e.to_string()))?;
 
-            let port = ClientPort::new((*schema).clone(), client_id)?;
+            let port = ClientPort::reading_lazy((*schema).clone(), client_id, None, read_halves(halves)?)?;
 
             Ok(OrbitalKernelHandle {
                 port,
@@ -677,7 +692,7 @@ pub(crate) mod tests {
     unsafe fn init_two_orbital_handle(second_trait: &str) -> *mut OrbitalKernelHandle {
         let schema_json = cstr(&two_orbital_schema_json(second_trait));
         let client_id = cstr("test-client");
-        orbital_kernel_init(schema_json.as_ptr(), client_id.as_ptr())
+        orbital_kernel_init(schema_json.as_ptr(), client_id.as_ptr(), c"whole".as_ptr())
     }
 
     #[test]
@@ -755,7 +770,7 @@ pub(crate) mod tests {
     unsafe fn init_handle() -> *mut OrbitalKernelHandle {
         let schema_json = cstr(&resolved_schema_json());
         let client_id = cstr("test-client");
-        orbital_kernel_init(schema_json.as_ptr(), client_id.as_ptr())
+        orbital_kernel_init(schema_json.as_ptr(), client_id.as_ptr(), c"whole".as_ptr())
     }
 
     unsafe fn post(handle: *mut OrbitalKernelHandle, message: serde_json::Value) -> i64 {
@@ -836,7 +851,7 @@ pub(crate) mod tests {
             let wakes = std::sync::atomic::AtomicUsize::new(0);
             let schema_json = cstr(&crate::resolved_fixture("tick-counter"));
             let client_id = cstr("test-client");
-            let handle = orbital_kernel_init(schema_json.as_ptr(), client_id.as_ptr());
+            let handle = orbital_kernel_init(schema_json.as_ptr(), client_id.as_ptr(), c"whole".as_ptr());
             orbital_kernel_on_landed(handle, count_wake, std::ptr::from_ref(&wakes).cast_mut().cast());
             post(handle, serde_json::json!({ "kind": "registered", "answer": { "kind": "answered", "status": 404, "body": "" } }));
             orbital_kernel_run(handle, 0);
@@ -894,7 +909,7 @@ pub(crate) mod tests {
     #[test]
     fn init_null_args_returns_null() {
         unsafe {
-            assert!(orbital_kernel_init(ptr::null(), ptr::null()).is_null());
+            assert!(orbital_kernel_init(ptr::null(), ptr::null(), ptr::null()).is_null());
         }
     }
 

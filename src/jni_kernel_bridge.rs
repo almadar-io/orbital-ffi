@@ -85,7 +85,7 @@ fn init_answer(outcome: Result<Result<jlong, String>, String>) -> jlong {
     })
 }
 
-/// JNI entry: `OrbitalKernelBridge.nativeInitFromFile(path, clientId)`: [`nativeInit`] with the resolved schema read
+/// JNI entry: `OrbitalKernelBridge.nativeInitFromFile(path, clientId, halves)`: [`nativeInit`] with the resolved schema read
 /// from `path` on the native side, so a large program never becomes a JVM string. `0` on an unreadable file too.
 #[no_mangle]
 pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeInitFromFile<
@@ -95,17 +95,19 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeIn
     _class: JClass<'local>,
     path: JString<'local>,
     client_id: JString<'local>,
+    halves: JString<'local>,
 ) -> jlong {
     init_answer(catch_panic(|| -> Result<jlong, String> {
         let path = required_cstring(&mut env, &path).ok_or("path is null, unreadable or holds a NUL")?;
         let client = required_cstring(&mut env, &client_id).ok_or("clientId is null, unreadable or holds a NUL")?;
+        let halves = required_cstring(&mut env, &halves).ok_or("halves is null, unreadable or holds a NUL")?;
         let schema = program_file(&path)?;
-        let handle = unsafe { orbital_kernel_init(schema.as_ptr(), client.as_ptr()) };
+        let handle = unsafe { orbital_kernel_init(schema.as_ptr(), client.as_ptr(), halves.as_ptr()) };
         Ok(handle as jlong)
     }))
 }
 
-/// JNI entry: `OrbitalKernelBridge.nativeInit(resolvedSchemaJson, clientId)`.
+/// JNI entry: `OrbitalKernelBridge.nativeInit(resolvedSchemaJson, clientId, halves)`.
 /// Returns `0` (Kotlin reads this as `null`) on a null/invalid arg, a schema
 /// that fails to parse/register, or a panic — there is no handle yet to
 /// report `lastError` through, so the reason is in `nativeInitError`.
@@ -115,11 +117,13 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeIn
     _class: JClass<'local>,
     resolved_schema_json: JString<'local>,
     client_id: JString<'local>,
+    halves: JString<'local>,
 ) -> jlong {
     init_answer(catch_panic(|| -> Result<jlong, String> {
         let schema = required_cstring(&mut env, &resolved_schema_json).ok_or("resolvedSchemaJson is null, unreadable or holds a NUL")?;
         let client = required_cstring(&mut env, &client_id).ok_or("clientId is null, unreadable or holds a NUL")?;
-        let handle = unsafe { orbital_kernel_init(schema.as_ptr(), client.as_ptr()) };
+        let halves = required_cstring(&mut env, &halves).ok_or("halves is null, unreadable or holds a NUL")?;
+        let handle = unsafe { orbital_kernel_init(schema.as_ptr(), client.as_ptr(), halves.as_ptr()) };
         Ok(handle as jlong)
     }))
 }
@@ -401,7 +405,7 @@ mod tests {
         let schema = CString::new(crate::resolved_fixture("basic-entity")).unwrap();
         let client = CString::new("c").unwrap();
         unsafe {
-            let handle = orbital_kernel_init(schema.as_ptr(), client.as_ptr());
+            let handle = orbital_kernel_init(schema.as_ptr(), client.as_ptr(), c"whole".as_ptr());
             assert!(!handle.is_null());
             let answer = settle(handle as i64, "nativePost", outcome, -1);
             let raw = orbital_kernel_last_error(handle);

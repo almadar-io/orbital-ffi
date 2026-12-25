@@ -41,7 +41,7 @@ unsafe fn take(raw: *mut std::os::raw::c_char) -> Value {
 }
 
 unsafe fn kernel() -> *mut OrbitalKernelHandle {
-    let handle = orbital_kernel_init(schema().as_ptr(), c("resolve-rows").as_ptr());
+    let handle = orbital_kernel_init(schema().as_ptr(), c("resolve-rows").as_ptr(), c"whole".as_ptr());
     assert!(!handle.is_null());
     let rows = json!([
         { "id": "t1", "title": "alpha", "owner": "u1" },
@@ -106,7 +106,7 @@ fn control_a_hidden_row_stays_hidden_on_every_resolve_since_no_call_names_a_view
 #[test]
 fn a_reference_to_a_server_held_entity_is_refused_by_a_client_with_no_server() {
     unsafe {
-        let handle = orbital_kernel_init(schema_with("persistent").as_ptr(), c("resolve-rows").as_ptr());
+        let handle = orbital_kernel_init(schema_with("persistent").as_ptr(), c("resolve-rows").as_ptr(), c"whole".as_ptr());
         assert!(!handle.is_null());
         let answer = take(orbital_kernel_resolve_rows(handle, reference(&["t1"]).as_ptr()));
         assert!(answer["error"].as_str().is_some_and(|e| e.contains("held by a server")), "{answer}");
@@ -151,7 +151,7 @@ fn a_refused_init_leaves_its_reason_and_a_bad_language_bundle_is_reported() {
     let schema = std::ffi::CString::new("{not json").unwrap();
     let client = std::ffi::CString::new("c").unwrap();
     unsafe {
-        let handle = orbital_kernel_init(schema.as_ptr(), client.as_ptr());
+        let handle = orbital_kernel_init(schema.as_ptr(), client.as_ptr(), c"whole".as_ptr());
         assert!(handle.is_null());
         let reason = orbital_kernel_init_error();
         let text = std::ffi::CStr::from_ptr(reason).to_str().unwrap().to_string();
@@ -183,10 +183,10 @@ fn a_second_open_with_the_same_digest_boots_without_the_program() {
         let program = named("ffi-held-twice");
         let digest = c(&held_text(orbital_program_digest(program.as_ptr())));
         assert_eq!(orbital_program_held(digest.as_ptr()), 0, "nothing opened yet: the program goes whole");
-        let first = orbital_kernel_init(program.as_ptr(), c("a").as_ptr());
+        let first = orbital_kernel_init(program.as_ptr(), c("a").as_ptr(), c"whole".as_ptr());
         assert!(!first.is_null());
         assert_eq!(orbital_program_held(digest.as_ptr()), 1);
-        let second = orbital_kernel_init_held(digest.as_ptr(), c("b").as_ptr());
+        let second = orbital_kernel_init_held(digest.as_ptr(), c("b").as_ptr(), c"whole".as_ptr());
         assert!(!second.is_null(), "the hash boots the held program");
     }
 }
@@ -196,11 +196,11 @@ fn a_digest_the_library_does_not_hold_is_refused_and_the_whole_retry_boots() {
     unsafe {
         let program = named("ffi-never-opened");
         let digest = c(&held_text(orbital_program_digest(program.as_ptr())));
-        assert!(orbital_kernel_init_held(digest.as_ptr(), c("a").as_ptr()).is_null());
+        assert!(orbital_kernel_init_held(digest.as_ptr(), c("a").as_ptr(), c"whole".as_ptr()).is_null());
         let reason = held_text(orbital_kernel_init_error());
         assert!(reason.starts_with("program-not-held"), "{reason}");
-        assert!(!orbital_kernel_init(program.as_ptr(), c("a").as_ptr()).is_null());
-        assert!(!orbital_kernel_init_held(digest.as_ptr(), c("b").as_ptr()).is_null());
+        assert!(!orbital_kernel_init(program.as_ptr(), c("a").as_ptr(), c"whole".as_ptr()).is_null());
+        assert!(!orbital_kernel_init_held(digest.as_ptr(), c("b").as_ptr(), c"whole".as_ptr()).is_null());
     }
 }
 
@@ -211,7 +211,7 @@ fn control_a_changed_program_has_another_digest_and_is_not_held() {
         let digest_a = held_text(orbital_program_digest(a.as_ptr()));
         let digest_b = c(&held_text(orbital_program_digest(b.as_ptr())));
         assert_ne!(digest_a, digest_b.to_str().unwrap());
-        assert!(!orbital_kernel_init(a.as_ptr(), c("a").as_ptr()).is_null());
+        assert!(!orbital_kernel_init(a.as_ptr(), c("a").as_ptr(), c"whole".as_ptr()).is_null());
         assert_eq!(orbital_program_held(digest_b.as_ptr()), 0, "the changed program goes whole");
     }
 }

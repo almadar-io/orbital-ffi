@@ -17,7 +17,7 @@ fn the_count_rises_with_each_result_and_returns_to_zero_when_freed() {
             0,
             "control: nothing handed out yet"
         );
-        let handle = orbital_kernel_init(schema.as_ptr(), client.as_ptr());
+        let handle = orbital_kernel_init(schema.as_ptr(), client.as_ptr(), c"whole".as_ptr());
         assert!(!handle.is_null());
         assert_eq!(
             orbital_kernel_outstanding_strings(),
