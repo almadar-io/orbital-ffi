@@ -350,7 +350,7 @@ fn the_process_model_twin_plays_through_the_ffi_c_api_as_recorded() {
 #[test]
 fn control_a_twin_expecting_what_the_ffi_api_did_not_do_names_the_step() {
     let mut scenario = twin("process-model.twin.json");
-    scenario["steps"][10]["expect"]["emitted"][0]["payload"]["n"] = json!(3);
+    scenario["steps"][10]["expectClient"]["emitted"][0]["payload"]["n"] = json!(3);
     let differences = play(&scenario);
     assert!(differences.iter().any(|d| d.starts_with("process-model/10/ffi dispatch `emitted`")), "{differences:?}");
 }
