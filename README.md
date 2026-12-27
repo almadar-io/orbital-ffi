@@ -5,7 +5,7 @@
 **The one native library both mobile shells link: the renderer C ABI, the kernel C ABI and the JNI forwarders.**
 
 [![CI](https://github.com/almadar-io/orbital-ffi/actions/workflows/ci.yml/badge.svg)](https://github.com/almadar-io/orbital-ffi/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 </div>
 
@@ -58,4 +58,4 @@ The device libraries are built from the orbital-rust workspace with `make ios-li
 
 ## License
 
-[MIT](LICENSE).
+[Apache 2.0](LICENSE).
