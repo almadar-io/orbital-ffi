@@ -313,7 +313,7 @@ fn play(twin: &Json) -> Vec<String> {
         Arc::new(move || now.load(Ordering::SeqCst) as f64)
     };
     let schema_json = serde_json::to_string(&schema).unwrap();
-    let server = EmbeddedServer::with_clock(schema, clock).expect("the twin program registers");
+    let server = EmbeddedServer::with_clock(schema, clock, orbital_core::runtime::config::HostScheduler::CallingThread).expect("the twin program registers");
     let schedule = orbital_core::runtime::kernel::schedule::Schedule::new();
     schedule.pick_runnables();
     schedule.run_free();

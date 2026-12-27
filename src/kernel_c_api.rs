@@ -71,7 +71,7 @@ pub unsafe extern "C" fn orbital_kernel_init_held(digest: *const c_char, client_
         let client_id = read_str(client_id).ok_or(InitError::Argument("client_id is null/invalid utf-8".to_string()))?;
         let digest = ProgramDigest::from_hex(digest).ok_or_else(|| InitError::Argument(format!("program-digest: `{digest}` is not a program hash")))?;
         let schema = ProgramRef::Held(digest).resolve(held_programs()).map_err(|e| InitError::Argument(e.to_string()))?;
-        let port = ClientPort::reading_lazy((*schema).clone(), client_id, None, read_halves(halves)?)?;
+        let port = ClientPort::reading_lazy((*schema).clone(), client_id, None, read_halves(halves)?, orbital_core::runtime::config::HostScheduler::CallingThread)?;
         Ok(OrbitalKernelHandle { port, last_error: Mutex::new(String::new()), landed: LandedHook::default() })
     }));
     match result {
@@ -250,9 +250,8 @@ pub unsafe extern "C" fn orbital_kernel_init(
             let schema: OrbitalSchema = orbital_core::json_value::program_from_json(schema_json.as_bytes())
                 .map_err(|e| InitError::Argument(format!("parse resolved schema: {e}")))?;
             let schema = Arc::new(schema);
-            held_programs().hold(Arc::clone(&schema)).map_err(|e| InitError::Argument(e.to_string()))?;
-
-            let port = ClientPort::reading_lazy((*schema).clone(), client_id, None, read_halves(halves)?)?;
+            let port = ClientPort::reading_lazy((*schema).clone(), client_id, None, read_halves(halves)?, orbital_core::runtime::config::HostScheduler::CallingThread)?;
+            held_programs().hold(schema).map_err(|e| InitError::Argument(e.to_string()))?;
 
             Ok(OrbitalKernelHandle {
                 port,

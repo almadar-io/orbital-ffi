@@ -217,6 +217,16 @@ fn a_digest_the_library_does_not_hold_is_refused_and_the_whole_retry_boots() {
 }
 
 #[test]
+fn a_program_the_port_refuses_is_not_held() {
+    unsafe {
+        let program = named("ffi-refused-open");
+        let digest = c(&held_text(orbital_program_digest(program.as_ptr())));
+        assert!(orbital_kernel_init(program.as_ptr(), c("a").as_ptr(), c"neither".as_ptr()).is_null());
+        assert_eq!(orbital_program_held(digest.as_ptr()), 0, "a refused open holds nothing");
+    }
+}
+
+#[test]
 fn control_a_changed_program_has_another_digest_and_is_not_held() {
     unsafe {
         let (a, b) = (named("ffi-changed-a"), named("ffi-changed-b"));

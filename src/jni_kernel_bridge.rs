@@ -70,6 +70,11 @@ fn settle<T>(handle: jlong, door: &str, outcome: Result<Option<T>, String>, sent
     sentinel
 }
 
+/// A time or frame id as the host states it: the kernel's are unsigned, so a negative one is refused.
+fn unsigned(door: &str, name: &str, value: jlong) -> Result<u64, String> {
+    u64::try_from(value).map_err(|_| format!("{door}: {name} is negative ({value})"))
+}
+
 /// The resolved program in the file at `path`, as `orbital_kernel_init` takes it.
 fn program_file(path: &CStr) -> Result<CString, String> {
     let path = path.to_str().map_err(|e| format!("the program path is not utf-8: {e}"))?;
@@ -161,7 +166,7 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeRu
     handle: jlong,
     now_ms: jlong,
 ) {
-    let outcome = catch_panic(|| unsafe { orbital_kernel_run(handle_of(handle), now_ms.max(0) as u64) });
+    let outcome = unsigned("nativeRun", "nowMs", now_ms).and_then(|now| catch_panic(|| unsafe { orbital_kernel_run(handle_of(handle), now) }));
     settle(handle, "nativeRun", outcome.map(Some), ());
 }
 
@@ -245,9 +250,11 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeFr
     handle: jlong,
     since: jlong,
 ) -> jstring {
-    let outcome = catch_panic(|| {
-        let raw = unsafe { orbital_kernel_frames_since(handle_of(handle), since.max(0) as u64) };
-        Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
+    let outcome = unsigned("nativeFramesSince", "since", since).and_then(|since| {
+        catch_panic(|| {
+            let raw = unsafe { orbital_kernel_frames_since(handle_of(handle), since) };
+            Some(unsafe { take_c_string_as_jstring(&mut env, raw, orbital_kernel_free_string) })
+        })
     });
     settle(handle, "nativeFramesSince", outcome, std::ptr::null_mut())
 }
@@ -398,7 +405,7 @@ pub extern "system" fn Java_generated_patterns_core_OrbitalKernelBridge_nativeIn
 
 #[cfg(test)]
 mod tests {
-    use super::{orbital_kernel_destroy, orbital_kernel_free_string, orbital_kernel_init, orbital_kernel_last_error, program_file, settle, KERNEL_JNI_SYMBOLS};
+    use super::{orbital_kernel_destroy, orbital_kernel_free_string, orbital_kernel_init, orbital_kernel_last_error, program_file, settle, unsigned, KERNEL_JNI_SYMBOLS};
     use std::ffi::{CStr, CString};
 
     fn last_error_after(outcome: Result<Option<i64>, String>) -> (i64, String) {
@@ -426,6 +433,18 @@ mod tests {
     #[test]
     fn control_a_call_that_answered_leaves_no_reason() {
         assert_eq!(last_error_after(Ok(Some(3))), (3, String::new()));
+    }
+
+    #[test]
+    fn a_negative_time_or_frame_id_is_refused_with_its_door_and_name() {
+        let (answer, message) = last_error_after(unsigned("nativeRun", "nowMs", -1).map(|_| Some(3)));
+        assert_eq!(answer, -1);
+        assert_eq!(message, "nativeRun: nowMs is negative (-1)");
+    }
+
+    #[test]
+    fn control_zero_is_a_time_and_a_frame_id() {
+        assert_eq!(unsigned("nativeFramesSince", "since", 0), Ok(0));
     }
 
     #[test]
