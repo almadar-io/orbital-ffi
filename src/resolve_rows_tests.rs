@@ -140,6 +140,18 @@ fn edge_a_bad_reference_answers_an_error_and_sets_last_error_and_a_null_handle_i
     }
 }
 
+#[test]
+fn a_posted_message_nested_past_serde_jsons_default_depth_is_read() {
+    let payload = (0..200).fold(json!(1), |inner, _| json!({ "a": inner }));
+    let message = c(&json!({ "kind": "dispatch", "trait": "Tickets", "event": "INIT", "payload": payload }).to_string());
+    unsafe {
+        let handle = kernel();
+        assert!(orbital_kernel_post(handle, message.as_ptr()) >= 0);
+        assert_eq!(orbital_kernel_post(handle, c("{ not json").as_ptr()), -1, "control: unreadable text is still refused");
+        orbital_kernel_destroy(handle);
+    }
+}
+
 unsafe fn take_plain(raw: *mut std::os::raw::c_char) -> String {
     let s = CStr::from_ptr(raw).to_str().unwrap().to_string();
     orbital_kernel_free_string(raw);

@@ -357,7 +357,7 @@ pub unsafe extern "C" fn orbital_kernel_post(handle: *mut OrbitalKernelHandle, m
     let handle_ref = &*handle;
     let result = catch_unwind(AssertUnwindSafe(|| {
         let text = read_str(message_json).ok_or("message_json is null/invalid utf-8")?;
-        let message: ClientIn = serde_json::from_str(text).map_err(|e| format!("parse message_json: {e}"))?;
+        let message: ClientIn = orbital_core::json_value::from_json_str(text).map_err(|e| format!("parse message_json: {e}"))?;
         i64::try_from(handle_ref.port.post(message)).map_err(|_| "the port numbered more inputs than an i64 holds".to_string())
     }));
     match result {
@@ -552,7 +552,7 @@ pub unsafe extern "C" fn orbital_kernel_resolve_rows(
     let result = catch_unwind(AssertUnwindSafe(|| {
         let ref_json = read_str(ref_json).ok_or("ref_json is null/invalid utf-8")?;
         let reference: orbital_core::runtime::row_query::RowSetRef =
-            serde_json::from_str(ref_json).map_err(|e| format!("parse ref_json: {e}"))?;
+            orbital_core::json_value::from_json_str(ref_json).map_err(|e| format!("parse ref_json: {e}"))?;
         handle_ref.port.kernel().resolve_rows_through(&reference, None)
     }));
     match result {
