@@ -63,7 +63,7 @@ impl Kernel {
     /// the port posted as `posts`; `Null` when nothing fired.
     fn frame(&self, now_ms: u64) -> Value {
         self.now_ms.set(now_ms);
-        let (input, outs) = self.send(serde_json::json!({ "kind": "wake" }));
+        let (input, outs) = self.send(serde_json::json!({ "kind": "wake", "picture": true }));
         match Self::responses_of(input, &outs) {
             Some(responses) if !responses.is_empty() => serde_json::json!({
                 "response": responses[0],
