@@ -44,7 +44,8 @@
       {
         "trait": "TaskCRUD",
         "event": "INIT",
-        "from": ""
+        "from": "",
+        "renders": []
       }
     ],
     "statefulLeg": null
@@ -92,7 +93,8 @@
       {
         "trait": "TaskCRUD",
         "event": "CREATE",
-        "from": ""
+        "from": "",
+        "renders": []
       }
     ],
     "statefulLeg": null
@@ -143,7 +145,8 @@
       {
         "trait": "TaskCRUD",
         "event": "SAVE",
-        "from": ""
+        "from": "",
+        "renders": []
       }
     ],
     "statefulLeg": null
@@ -192,7 +195,8 @@
       {
         "trait": "TaskCRUD",
         "event": "EDIT",
-        "from": ""
+        "from": "",
+        "renders": []
       }
     ],
     "statefulLeg": null
@@ -239,7 +243,8 @@
       {
         "trait": "TaskCRUD",
         "event": "CANCEL",
-        "from": ""
+        "from": "",
+        "renders": []
       }
     ],
     "statefulLeg": null
@@ -304,7 +309,8 @@
       {
         "trait": "TaskCRUD",
         "event": "NOT_AN_EVENT",
-        "from": "browsing"
+        "from": "browsing",
+        "renders": []
       }
     ],
     "statefulLeg": null
@@ -1359,7 +1365,8 @@
       {
         "trait": "TaskCRUD",
         "event": "INIT",
-        "from": ""
+        "from": "",
+        "renders": []
       }
     ],
     "statefulLeg": null

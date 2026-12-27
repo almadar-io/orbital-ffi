@@ -39,7 +39,8 @@
       {
         "trait": "ChoreCRUD",
         "event": "INIT",
-        "from": ""
+        "from": "",
+        "renders": []
       }
     ],
     "statefulLeg": null
@@ -84,7 +85,8 @@
       {
         "trait": "TaskCRUD",
         "event": "INIT",
-        "from": ""
+        "from": "",
+        "renders": []
       }
     ],
     "statefulLeg": null
