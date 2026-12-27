@@ -10,7 +10,7 @@
 //! `last_error` is a per-handle `Mutex<String>`, NOT thread-local: a UI
 //! thread and a background reconcile thread share one handle.
 
-use orbital_core::client::{ClientIn, ClientPort};
+use orbital_core::client::{ClientIn, ClientOut, ClientPort};
 use orbital_core::embed::{parse_theme_mode, EmbeddedKernel};
 use orbital_core::program_ref::{held_programs, ProgramDigest, ProgramRef};
 use orbital_core::runtime::config::ProgramHalves;
@@ -18,6 +18,7 @@ use orbital_core::OrbitalSchema;
 use std::sync::Arc;
 use parking_lot::Mutex;
 use serde::Serialize;
+use std::cell::RefCell;
 use std::ffi::{c_char, CStr, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::ptr;
@@ -33,7 +34,7 @@ static OUTSTANDING_STRINGS: AtomicI64 = AtomicI64::new(0);
 #[no_mangle]
 pub unsafe extern "C" fn orbital_program_digest(resolved_schema_json: *const c_char) -> *mut c_char {
     let Some(text) = read_str(resolved_schema_json) else {
-        *INIT_ERROR.lock() = "resolved_schema_json is null/invalid utf-8".to_string();
+        set_init_error("resolved_schema_json is null/invalid utf-8");
         return ptr::null_mut();
     };
     let digest = orbital_core::json_value::program_from_json(text.as_bytes())
@@ -42,20 +43,24 @@ pub unsafe extern "C" fn orbital_program_digest(resolved_schema_json: *const c_c
     match digest {
         Ok(digest) => to_c_string(digest.to_hex()),
         Err(reason) => {
-            *INIT_ERROR.lock() = reason;
+            set_init_error(&reason);
             ptr::null_mut()
         }
     }
 }
 
-/// 1 when this library holds the program with this hash (an earlier `orbital_kernel_init` opened it whole), else 0.
+/// 1 when this library holds the program with this hash (an earlier `orbital_kernel_init` opened it whole), 0 when it
+/// does not, -1 when `digest` is null or not a program hash, with the reason in `orbital_kernel_init_error`.
 ///
 /// # Safety
 /// `digest` must be a valid null-terminated UTF-8 C string, or null.
 #[no_mangle]
 pub unsafe extern "C" fn orbital_program_held(digest: *const c_char) -> i32 {
-    let held = read_str(digest).and_then(ProgramDigest::from_hex).is_some_and(|d| held_programs().get(&d).is_some());
-    i32::from(held)
+    let Some(digest) = read_str(digest).and_then(ProgramDigest::from_hex) else {
+        set_init_error("program-digest: the argument is null or not a program hash");
+        return -1;
+    };
+    i32::from(held_programs().get(&digest).is_some())
 }
 
 /// `orbital_kernel_init` for a program this library holds, named by its hash. A hash it does not hold returns null with
@@ -72,30 +77,33 @@ pub unsafe extern "C" fn orbital_kernel_init_held(digest: *const c_char, client_
         let digest = ProgramDigest::from_hex(digest).ok_or_else(|| InitError::Argument(format!("program-digest: `{digest}` is not a program hash")))?;
         let schema = ProgramRef::Held(digest).resolve(held_programs()).map_err(|e| InitError::Argument(e.to_string()))?;
         let port = ClientPort::reading_lazy((*schema).clone(), client_id, None, read_halves(halves)?, orbital_core::runtime::config::HostScheduler::CallingThread)?;
-        Ok(OrbitalKernelHandle { port, last_error: Mutex::new(String::new()), landed: LandedHook::default() })
+        Ok(OrbitalKernelHandle { port, last_error: Mutex::new(String::new()), landed: LandedHook::default(), taken: Mutex::default() })
     }));
     match result {
         Ok(Ok(handle)) => {
-            INIT_ERROR.lock().clear();
+            set_init_error("");
             Box::into_raw(Box::new(handle))
         }
         Ok(Err(error)) => {
-            *INIT_ERROR.lock() = error.to_string();
+            set_init_error(&error.to_string());
             ptr::null_mut()
         }
         Err(_) => {
-            *INIT_ERROR.lock() = "orbital_kernel_init_held panicked".to_string();
+            set_init_error("orbital_kernel_init_held panicked");
             ptr::null_mut()
         }
     }
 }
 
-/// Why the last `orbital_kernel_init` returned null: there is no handle to carry a `last_error`.
-static INIT_ERROR: Mutex<String> = Mutex::new(String::new());
+thread_local! {
+    /// Why this thread's last open returned null: there is no handle to carry a `last_error`, and another thread's open
+    /// never overwrites or clears it.
+    static INIT_ERROR: RefCell<String> = const { RefCell::new(String::new()) };
+}
 
 /// Record why a bridge's init returned no handle before it reached `orbital_kernel_init`.
 pub(crate) fn set_init_error(message: &str) {
-    *INIT_ERROR.lock() = message.to_string();
+    INIT_ERROR.with(|slot| *slot.borrow_mut() = message.to_string());
 }
 
 /// Opaque handle wrapping the client port and the kernel behind it. `last_error` is per-handle so two threads sharing
@@ -104,6 +112,8 @@ pub struct OrbitalKernelHandle {
     port: ClientPort,
     last_error: Mutex<String>,
     landed: LandedHook,
+    /// Outputs drained from the port and not yet handed to the host as a string.
+    taken: Mutex<Vec<ClientOut>>,
 }
 
 /// The host's wake, called under its own lock so that none is running or can start once the handle is destroyed.
@@ -182,11 +192,25 @@ fn json_error(handle: &OrbitalKernelHandle, msg: impl Into<String>) -> *mut c_ch
 }
 
 #[allow(clippy::disallowed_methods)] // the one door (P-086)
+fn encode<T: Serialize>(value: &T) -> Result<String, String> {
+    serde_json::to_string(value).map_err(|e| format!("serialize: {e}"))
+}
+
 fn to_json<T: Serialize>(handle: &OrbitalKernelHandle, value: &T) -> *mut c_char {
-    match serde_json::to_string(value) {
+    match encode(value) {
         Ok(s) => to_c_string(s),
-        Err(e) => json_error(handle, format!("serialize: {e}")),
+        Err(e) => json_error(handle, e),
     }
+}
+
+/// Everything `next` answers, after what an earlier call could not encode, as one JSON array; nothing drained is dropped
+/// until that string exists.
+fn hand_over<T: Serialize>(held: &Mutex<Vec<T>>, next: impl FnMut() -> Option<T>) -> Result<String, String> {
+    let mut held = held.lock();
+    held.extend(std::iter::from_fn(next));
+    let text = encode(&*held)?;
+    held.clear();
+    Ok(text)
 }
 
 /// Why `orbital_kernel_init` returns no handle; the C boundary reports every kind as null.
@@ -257,30 +281,33 @@ pub unsafe extern "C" fn orbital_kernel_init(
                 port,
                 last_error: Mutex::new(String::new()),
                 landed: LandedHook::default(),
+                taken: Mutex::default(),
             })
         },
     ));
 
     match result {
         Ok(Ok(handle)) => {
-            INIT_ERROR.lock().clear();
+            set_init_error("");
             Box::into_raw(Box::new(handle))
         }
         Ok(Err(error)) => {
-            *INIT_ERROR.lock() = error.to_string();
+            set_init_error(&error.to_string());
             ptr::null_mut()
         }
         Err(_) => {
-            *INIT_ERROR.lock() = "orbital_kernel_init panicked".to_string();
+            set_init_error("orbital_kernel_init panicked");
             ptr::null_mut()
         }
     }
 }
 
-/// Why the last `orbital_kernel_init` returned null (empty after a success). Free with `orbital_kernel_free_string`.
+/// Why this thread's last `orbital_kernel_init`, `orbital_kernel_init_held`, `orbital_program_digest` or
+/// `orbital_program_held` refused (empty after a successful open). Read it on the thread that made the call. Free with
+/// `orbital_kernel_free_string`.
 #[no_mangle]
 pub extern "C" fn orbital_kernel_init_error() -> *mut c_char {
-    to_c_string(INIT_ERROR.lock().clone())
+    to_c_string(INIT_ERROR.with(|slot| slot.borrow().clone()))
 }
 
 /// Install the language bundle a device app ships (`language.json`): a device has no `node_modules` to read the
@@ -402,8 +429,9 @@ pub unsafe extern "C" fn orbital_kernel_take(handle: *mut OrbitalKernelHandle) -
         return ptr::null_mut();
     }
     let handle_ref = &*handle;
-    match catch_unwind(AssertUnwindSafe(|| std::iter::from_fn(|| handle_ref.port.take()).collect::<Vec<_>>())) {
-        Ok(outs) => to_json(handle_ref, &outs),
+    match catch_unwind(AssertUnwindSafe(|| hand_over(&handle_ref.taken, || handle_ref.port.take()))) {
+        Ok(Ok(text)) => to_c_string(text),
+        Ok(Err(e)) => json_error(handle_ref, e),
         Err(_) => json_error(handle_ref, "panic during take"),
     }
 }
@@ -894,6 +922,62 @@ pub(crate) mod tests {
             assert_eq!(orbital_kernel_post(ptr::null_mut(), ptr::null()), -1, "edge: a null handle");
             orbital_kernel_destroy(handle);
         }
+    }
+
+    #[test]
+    fn a_digest_that_is_no_hash_is_refused_and_not_answered_as_not_held() {
+        unsafe {
+            assert_eq!(orbital_program_held(c"zz".as_ptr()), -1);
+            let reason = orbital_kernel_init_error();
+            assert!(CStr::from_ptr(reason).to_str().unwrap().starts_with("program-digest"));
+            orbital_kernel_free_string(reason);
+            assert_eq!(orbital_program_held(ptr::null()), -1);
+            let unheld = cstr(&"0".repeat(64));
+            assert_eq!(orbital_program_held(unheld.as_ptr()), 0, "control: a hash nothing holds");
+        }
+    }
+
+    #[test]
+    fn another_threads_open_never_replaces_this_threads_reason() {
+        unsafe {
+            set_init_error("mine");
+            std::thread::spawn(|| set_init_error("theirs")).join().unwrap();
+            let reason = orbital_kernel_init_error();
+            assert_eq!(CStr::from_ptr(reason).to_str().unwrap(), "mine");
+            orbital_kernel_free_string(reason);
+            set_init_error("");
+            let cleared = orbital_kernel_init_error();
+            assert_eq!(CStr::from_ptr(cleared).to_str().unwrap(), "", "control: this thread clears its own");
+            orbital_kernel_free_string(cleared);
+        }
+    }
+
+    struct Out(bool);
+
+    impl Serialize for Out {
+        fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+            if self.0 {
+                to.serialize_bool(true)
+            } else {
+                Err(serde::ser::Error::custom("unwritable"))
+            }
+        }
+    }
+
+    #[test]
+    fn outputs_that_do_not_encode_are_kept() {
+        let held = Mutex::new(Vec::new());
+        let mut queued = vec![Out(true), Out(false)].into_iter();
+        assert!(hand_over(&held, || queued.next()).is_err());
+        assert_eq!(held.lock().len(), 2);
+    }
+
+    #[test]
+    fn control_outputs_that_encode_are_handed_over_once() {
+        let held = Mutex::new(Vec::new());
+        let mut queued = vec![Out(true)].into_iter();
+        assert_eq!(hand_over(&held, || queued.next()).unwrap(), "[true]");
+        assert_eq!(hand_over(&held, || queued.next()).unwrap(), "[]");
     }
 
     #[test]
